@@ -195,6 +195,7 @@
   const SISTEMAS_CAMPANHAS = {
     'ordem-paranormal': [
       { id: 'dap', icon: '🎭', title: 'Campanha DAP', desc: 'Riverside · Monte Carmesim · Runas do Vazio', sheetUrl: 'ficha-monte-carmesim.html', slots: 3, system: 'op' },
+      { id: 'temporarias', icon: '⚡', title: 'Fichas Temporárias', desc: 'Personagens rápidos · sem login', href: 'fichas-temporarias.html' },
     ],
     'invencivel': [
       { id: 'preco-do-amanha', icon: '🦸', title: 'O Preço do Amanhã', desc: 'Campanha de heróis', sheetUrl: 'ficha-invencivel.html', slots: 2, system: 'inv' },
@@ -237,7 +238,9 @@
     showView('campanha');
   };
   window.selectCampanha = (campanhaJson) => {
-    campanhaAtual = JSON.parse(campanhaJson);
+    const camp = JSON.parse(campanhaJson);
+    if (camp.href) { location.href = camp.href; return; }   // campanha que abre outra página (ex.: fichas temporárias)
+    campanhaAtual = camp;
     document.getElementById('players').innerHTML = '';
     document.getElementById('loading-note').style.display = 'block';
     personagensLoaded = false;

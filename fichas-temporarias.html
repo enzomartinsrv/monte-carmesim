@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monte Carmesim — Fichas Temporárias</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@400;600;700&family=Barlow+Condensed:wght@300;400;600;700&family=Share+Tech+Mono&display=swap');
+  :root{--accent1:#3e20dc;--accent3:#1f10ad;--accent4:#100895;--bone:#f2ede6;--ash:#8f8aa8;--panel:#0e0a1c;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:radial-gradient(ellipse at top,#150c33 0%,#050208 70%);color:var(--bone);font-family:'Barlow Condensed',sans-serif;min-height:100vh;padding:30px 16px 60px;}
+  header{text-align:center;margin-bottom:26px;}
+  .stamp{display:inline-block;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:3px;color:var(--bone);opacity:.85;border:1px solid var(--accent4);padding:3px 10px;border-radius:2px;margin-bottom:10px;}
+  header h1{font-family:'Oswald',sans-serif;font-size:26px;font-weight:700;letter-spacing:6px;color:var(--accent1);text-transform:uppercase;text-shadow:0 0 18px rgba(62,32,220,.35);}
+  header p{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:2px;color:var(--ash);margin-top:6px;}
+  .back-home{position:fixed;top:14px;left:14px;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--ash);border:1px solid #241a4a;border-radius:3px;padding:6px 10px;text-decoration:none;background:rgba(5,2,8,.7);z-index:5;}
+  .back-home:hover{color:var(--bone);border-color:var(--accent1);}
+  .box{max-width:820px;margin:0 auto;background:var(--panel);border:1px solid #241a4a;border-left:3px solid var(--accent3);border-radius:6px;padding:16px 18px;}
+  .box h2{font-family:'Oswald',sans-serif;font-size:15px;letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+  .box h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent1);box-shadow:0 0 6px var(--accent1);}
+  #list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px;}
+  .char-link{display:flex;align-items:center;gap:10px;background:#120a2c;border:1px solid #29205a;border-radius:4px;padding:8px 10px;text-decoration:none;color:var(--bone);transition:background .15s,border-color .15s;}
+  .char-link:hover{background:#1a1140;border-color:var(--accent1);}
+  .char-photo{width:44px;height:44px;border-radius:4px;background:#1a1140 center/cover no-repeat;border:1px solid #332966;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--ash);}
+  .char-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+  .char-name{font-size:15px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .char-tag{font-family:'Share Tech Mono',monospace;font-size:8.5px;letter-spacing:.5px;color:var(--bone);opacity:.85;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bars{display:flex;flex-direction:column;gap:3px;width:70px;flex-shrink:0;}
+  .bar{height:5px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;}
+  .bar div{height:100%;}
+  .pv div{background:#e53935;} .pe div{background:#26a69a;} .san div{background:#7a5cff;}
+  .note{text-align:center;color:var(--ash);font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;line-height:1.8;margin-top:14px;}
+  @media (max-width:480px){header h1{font-size:20px;letter-spacing:3px;} #list{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<a class="back-home" href="inicio.html">← Início</a>
+<header>
+  <div class="stamp">DAP · CONFIDENCIAL</div><br>
+  <h1>☠ Monte Carmesim</h1>
+  <p>Fichas Temporárias · Ordem Paranormal</p>
+</header>
+
+<div class="box">
+  <h2><span class="dot"></span> Escolha o personagem</h2>
+  <div id="list"></div>
+  <div class="note">Personagens rápidos para a sessão. Não precisa de login — tudo que você mexer na ficha é salvo na hora.</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const db = getDatabase(initializeApp({
+  apiKey:"AIzaSyCSQXdyLvqC4zT2BkSwUKk-uostVn2BmA8",
+  authDomain:"rpg-ficha-monte-carmesim.firebaseapp.com",
+  databaseURL:"https://rpg-ficha-monte-carmesim-default-rtdb.firebaseio.com",
+  projectId:"rpg-ficha-monte-carmesim",
+  storageBucket:"rpg-ficha-monte-carmesim.firebasestorage.app",
+  messagingSenderId:"909026041375",
+  appId:"1:909026041375:web:df06386967dd9181a23f2a"
+}));
+
+// Se o servidor redirecionar /ficha-temporaria/<nome>, troque por: slug => '/ficha-temporaria/' + slug
+const sheetUrl = slug => 'ficha-temporaria.html?p=' + encodeURIComponent(slug);
+
+const DEFAULTS = [{"slug": "juca", "nome": "Juca", "classe": "Combatente", "trilha": "Aniquilador", "nex": "30%", "pv": "58", "pe": "18", "san": "27", "thumb": "data:image/webp;base64,UklGRlIDAABXRUJQVlA4IEYDAABQEACdASpIAEgAPpFAm0qlo6Iho/qroLASCWcA06L1Nfo3UtxlzaaHGh6NOgZmAMavM3eFo6nV9uL+Zz9XQwgJT05pTOtYrzPij2a5/zjewhRNevSMd5Vs3jrrc8dgLpe5M7yoyI0hB681NwZvd4y/lqasY8XnbtiHZ0D5h8p8DQdlBZEmYNJgRrIAAP77Sopxn+cnip3aw6VMMiJGJfHJRDkLry0xljHTTHHiII2YPRXeW5AQ44YgbcNmI513C0lISs67287RhTscvv/mDnacdr9bLOJjFXgx23iCkDLqCFYgTpiQLEOLWDGNXN+be+3T4R+THv+fawoyeBLf7l22J1QtTybBbP4UNRYbJBfjcNvaquMpBM8Xj0caK7CZH7zs5Me78dfQ5fvVewZb7aIJbn4E7o9iSOB1tpRCmXFjmoyGD1L4u8CDVaIFMi6gbZ/2RFbo95/nL3KKrXzQRAv1IGJwYwpGDKMkff0/4hJ0UZA4HA/wvgA9jb/JVIFePOZDJS/PVBTgTsEc3FyagUAiCEhIZ3jX7+AfhhSmHkQqP4KrTDUjuMrzOVc1Ivov0jc76OtPfTDl+k1UxL1lfhr+a/uF9gDwh+1WVQ0vZkL0zK3o0s27fqiHdiSzQ/HZdy03xUcNJ2MpPvRHoNf0eO0QfeXxiHtSQ7G3kqnGpqvm5diTmQ1O/5RS7LH9kVK9Am6ZEuzmF3j0w9NPuGBuzEgdphg1vZtntDLSnPHfUAC0TclMDY+oqqAPIGWcNzaKeib49tu9erUVoYiNcrZD+Qe1kBMtL2apqv4Ja3Bip64xJtWlzRtrxchINcgc9d94aMahifBAgIYcVBBlNBGHAqE56Uv80ZKrs+9qAZN+jxErAjVadcspfFy2pSbOEW8kUrgFYPP45kMnNlFQuw/mpOMS8W2T8reREBFddOPtXI/tV+0Vps5qQpUc6lyer8WQyuxWdcSGN29IrPNWXhBfokG8K48ELc/3N/6eQ4+vJfLs2zebX4MZich00vTFIxlhm0rcdfv6D2RxDFg7V76vlWByc7Fi+jUMaTsBxc+H3SXPpyhiObLJ9ugAsrMSbVv0V8pwi+3AdY5DBGx0iyRF063zmPcAAAAA"}, {"slug": "beto", "nome": "Beto Nogueira", "classe": "Combatente", "trilha": "Aniquilador", "nex": "20%", "pv": "44", "pe": "12", "san": "21", "thumb": "data:image/webp;base64,UklGRtYEAABXRUJQVlA4IMoEAACwFQCdASpIAEgAPpE+l0glo6IhLNgMyLASCWcA0YhADaN8gn+9pH18UAdi8ph855ofWjXQaAn6H9EjP+9b+wh0u2r7F+ugF4xq8v24iN9FX8kZDl5SAYYSWsZNuTtj82LkwnndAorlCteu2UojU+dZKL+10JEFVdOOTI1vEYDiql07xPvMid3E73mvI7drFx4N2QL2L+n1MVWnVWen2+29uK+yKuzRpRBb6d3IHA1B7P243A6aoAD+/J0HC+gRa+B8MO3rNw+HWWfCSxrdoUD6jTs0usLrYFiWFHbf+yfdaKEf7vpYcju6nYjTTUlrHLKiGnHA8RPPvjtU6LEyrFpTDkpwVGfwrNcSFU70btMICAC7v9H+UJdvkeEIz45Qb1csTUDtvLynL4LvgTuUO+616+JZyB56O2RfkXDLmKWv4kOTWH7zuvsdWxEKF6XL1XVh7trqoR2Y0DaoSkVH8pGLTB1odnx/Jnsz5GtjzZXRggOz4turMvZK7Pa2AVBP3cXArkOwrWRnX/BtkeoGTq8tLPdSa8p5ShFwa124DIdHYrc5VLnjY59bNRUzLK/ifeEfTXw3W6ZhDp+8KZmBNCozpLQk8KUYIoz1i4mzad7ZSdmGSMdVqDTuQnBjSo+dsRv/xHNonNmXyFl/dS/8epy9WWZU+vBsorRBgbXRbJyW11Nw1TZBx+tib//IxzdF/ZbqgUlyDFwUgATMqv9shqx/w7OtW1gtt8Nw+0BZAy5mU+s85wkFdW0yzlDmvQt8Ukvf7jGeloGpYYnyzN2BLHbENPTMVv03f9j+pvC/LtRrxMr2Z0eBstqLOLm+x+ccuqep5ATVoUIbA1ego3uT3ZCrJbOlJedZ8XtXYTkno71KVzphZSIWVNihkPP5KfPGITh0XgdhCQaxeHvkMtyGE2DsWm5beg0S0XsmhBcNpkVVW8IwSVOFjwcy6lCNrybn3zocgTcLlI1B9w/BWgAZdXrchHZY0Snos8XyXXEuEGFa2hhPQiukQMxcUMwt2SV6qSTkOZUbnDLFdHIcM69C0vzMbSxHeREGDHRfa+QtRleNm5SE2Mw0mGFIqrrkHS0LKc/vF248MSFRvRLBfTVj1rMQyA5Y4DwfESvDlDotLalbrzbZmtlTwgTkTcLFWJfR9ZUFIOL3iGClSpFdnckdWvbrDVBe9CiUsgxaIbm8evgPR8xqtd11QXP5nSQHzbjFbDzxJT34b1oS8eqTrKPzPBHXuJxBdpOGBToQ8wMdPsFBteWWng4QL+2nx2GC6yHY5BKRB2d3gw5EDpFxCE+Pb1FM44CBLt0jvWgYa3Ojk2RY19JiVDLBlR1TnlKV73ioV9oBLh9TOUQqCD59IEyMm2iDvLxqTWMyMlrfT3tsIENQ7C0ynY9Mv8AExIXvle3e2H3ufP6yEiZF80rrL3n0vK3UswhmYVN7B2lQFWU3Wd2GFIwAf1a8w2boUreHqfm8x4qknHGB51fXWAegKkBC/YMdNPjQWw1sY04uAHSe10rheWN+S3p+5KuTTBGX77Hp5Vft7MnoMuWwhbQLsMQUNCDFbvso9/2sVJdb8aIdF7cPahurpNsgw9/f69BSGG9vkPlV8spUC/T6it8W5kGR8bq6+0krlp8Ad70AAA=="}, {"slug": "vitor", "nome": "Vitor Amaral", "classe": "Especialista", "trilha": "Negociador", "nex": "20%", "pv": "33", "pe": "28", "san": "28", "thumb": "data:image/webp;base64,UklGRngEAABXRUJQVlA4IGwEAAAwFQCdASpIAEgAPpE4mEgloyIhKlgOkLASCWcAy8W9WBjUoRfUj6Iex2VE+t82OMTwJfsXO96GvrDgP/tv7Eqk3/kDvAPk5YOtplGF69uYyRXzjYYePu78mvnkC2MqHbkfNsjuqQtfQ/y6YwdjU2f2vesotEE7cbpX4fxwU1tkemG+XXEMQ7rtGjikPWl+/Ml42pyvYUYX+pTi+NvPoTLj4pv02F1aKPfA/kCAUrMZYogAAP76TKIk7pzl/kp+q+SQZvJ/YWreF2PiO3QDJ2pRPH1y3hpUd2ixfCQJCX+S49BMXYUZnF6HCQoLGcLtGjcsSDhi5aw1S4UGrvPTd/50kInnBZMds/7CZKEBX/lDvbmL2K1tAyFK4+n6fZq9H+JEf3EqwhuzyRdZsURxTnK0Pb55WuOTPgrSvOLLjupNZQyAdHCjp+l23OSZvotdsrOUQ4mW+EuvKOySofVsWfCMLqHryqyPsdbig11cawAqwN/FkxjuJqJYYprGxHWgwCUWh+KZAgLc7NWpeBAv5Pmk/7WXIXB2n1R766Ip+ykeqsXINSwFTrOEOZwew/5g79DfP5VdN1soBrd9yiWowxXJXREwSA9iNe/a8vF+VPZtFt1jTF5Qva9UlvXq+enFiitExSrW/dIJvzwbb3qIen8cxGwy73gtOfEATAbiAA3ZoNNyrv1cJvCb3dw0BWMfnErmQZZVA6/V3fGScM7PoOBjQJ2mtOc2ECTJ7A1WrBIh3vdMewJn1Yev42t6rNxXJSpF8HFt13YMaTvMo6KXzcyuaDsAy/RHTt3FIzjjHhtHANxhf9iYdhkUoI+TX0JWjQ8H0VHFAhYdKeeoKAsfFvjHkb8wNZ8HqmL7HPSwugtPf2Ih+MfruhQPf6DWULOIj3ZlD91B1KBY1SvU6TD4rWlB5nfRMVLA1FASETqm63pGdFmEuqYGZwrmJE/FeG+u2Tu/1H1+hjVZURrCFM4ECdMrLUFYbrv5eezRwSvDQ+sR5yxAmpOSwNaFS0X5tyqmcmjJoU+UUsavjQO+qkFbp+XfQDfYcBwrmtWKnp4aV9VzHj96GExD4rjMFIJMGEBTFQlYMp7J7qg7IIEtiPVbdMNsMaYbK76hGc6gzpIWxkoVq5WPa5n7ec25+ZMgSAJ6tf1boQo/fyGgFeUgXREG1T7NnC7ae512R6dIPGvjvP+Y3eV0Olf+AhNKuw++pMOt9xcxW0DnkceMBpumpfb/ks+eOHluem801IFEHq9L5GUCx3q3ccTmFML0wq6RvsHJZ3v0B6k/6Vi/917MXxJtbc/qauVHiXYXN4yLKkpbCYz2VK+J9p0FE+b9YXSRF/ZfDguXKJIdG2ePBneDjDirT/tnKfVVJfhlF3Z1T77XT63MUs5ATYVvbg4XcUdnYlFODi2zCNLA1cnWXzsWuGdP3e/UIDy805ObkgG9c2NY+uj7MlWrRJbI9fw61qLPanZLnGymIKeFSvcw57ABU2oDuO0BTmCDyL+A2Bp4AAAA"}, {"slug": "sonia", "nome": "Sonia Prado", "classe": "Combatente", "trilha": "Guerreiro", "nex": "20%", "pv": "40", "pe": "12", "san": "21", "thumb": "data:image/webp;base64,UklGRrADAABXRUJQVlA4IKQDAAAwEgCdASpIAEgAPpFCmkmlo6IhJnZtMLASCWUA0SnC5xDFq26pN/0HEHLW4S6V+al5Ffq/2BulF6FZ+oBdxXihKe7reO+B0hmuLGOYvzRWHQBpF4wsCL/As9MBBOc+bD81QpL1/sOUdxKKyKXT7ZH5W+DRvG3IzJLxn3QwbZS9laJu0uIvk5fGWC1OqV87wxnxZmSzhcBFmyTwAP757v3V5jfdGTLtnVw/+U/2npRfDyRu1e0RPoLs+j9j9dUAA/8vK5qanO8ufrzOmGcP6oGwWdeDnHoAX22fa9R78sJYj7LryN6KehlgX4ASFF6QQcu6GqHX4zZ2BjaEfbSO2wCoFiwyA4ErmERO1civ/pF6Paug4caRtGl/4rtmyQbU4Ywa9c91xJG7h1++FWBbS/+ByxfA4iKiMquGX5Ory+MQ8hjBpV3p6j0AvyQldLQIboNYDw3xhlqdi8be2ZGD9rqFk5HmhnZOBJkkNKnUd4KBOc6/i0JxY9nwewPGapIB7kxvD5ENBWkfjYeBUsQvjchrwjW6AbT3vhqLcUH+C5uoXhSzhbiYgvxVbYyNdwUAVQmNdqIxgcy//96asTWyRrwhSiLbcVKpaZoW/RcP1a7gTiF5ORSZT7/aOhHpXQqo+7qUKRNrKzJyRQKWh6nL3CoeBOkn+GMQe6vDCxpwtRVcUVLEos1jr52WHzFyzp6JaBja/gL105wLa33NoafRzMOvD+v0EfmRNM9nU7ktKpWFk00xwwVchvMZ3jL1pKLyHZSaPajgR8DgKFHrSlMV4iCHpO/aL/AjJ8zp1RSnBnEsg7Owm6g/b2GVOpS+IMKGE2IcGPRwz0Lv9Vkah7lGct/6QM7k5iXNAV+S+FuFL2S8p8iUhPVP1pzN3A865vg1cwWkVfUEWMCpECfSWmNCqNaVHz/MSxBCFy+7rhyM3DvC1pDGi/Fe9/6hOTk8d2tume15r+UwQgwMH3H8nVAyhcVO6XLnNMxaUxO5+uKpRGOneGo2K/L5s1DrRfDuL5idKcRrFW9v/OAkKuHyodcAoNxHvz3U4s+e3tYq1DZOsCIzN7OgZX1X7niFbJsOucW1sT42mkE5g0G7uS1jGkl38KE9clWSdM/9s5j3av4muEH6ZUl1PVp1YCHL1Zzg8+I2fIOHEinOlV02D8rNrWo8Z/ZCqpHQJ+PCjKPYsWYpC4CKEP91cy7YejewlUsKerzNDfYSL+h6Dqg0av3fVOe/hq0j4AAAAA=="}, {"slug": "rafa", "nome": "Rafa Duarte", "classe": "Especialista", "trilha": "Infiltrador", "nex": "20%", "pv": "29", "pe": "24", "san": "28", "thumb": "data:image/webp;base64,UklGRhwDAABXRUJQVlA4IBADAABQEACdASpIAEgAPpFCmkolo6IhpnM8YLASCWcA06HApW3cyq/xp/j6fCeSAc1BNfT3Y9fgZiXYYONbrsiAucx1zddLXfFHGzRjvMMWWlZpiQhH8WOd/iNBR6OAf+0F+ie3+A94LTODHDb1lMXCNunecDAnUkiInHyydE2bF17OSqtJrcO+5UUHqRJgAP757rQqIJFj7i8GZYeSQisGB6XOb1fq89dJAHzq0YqUtMryoeCizWOhv/cadQNxEvqbuOxWpaJvCnS9EJwrJZljmMONwt5vFbQWXZuKuk8YSLpZfHnYfehJcewi9FemLxGia9e4MiB8BSexwgRodGlReC+llwvdWe63t761sPTfgNgdZ8+s/EWctf4549JdEF77J/aXnn+QZ0vfEtNGUBj+BsRtKyELzsyMJocOFszMh4/5N5L0IzsZfqR4qwWClbtYfGh4nat+4ki8H3CMetvVv9rx3Qxd6/zmDCBadyC7I+wRXVpZJlCR2AZf+tM5Ju4Z+SOuw37kCqkBnsT8PO9UYTobh985LdAfH42WZ3SPBkB32QobljRS84kv5AdfaGxfHT1iE3U8tncy7H6FvGGtjE//Kw7tML0WjvkS8FLdms0clOVIAX97uS+3q30Bq5tR6yoHqqdjta2pGyHsxYQfGl8nxOEPvZbyQnjNSoF5NSnHv+THLn5K9lOvu6W5SssdeS7cDffu6kvb6Wd5kpwPdLPRws4tra0lb8gIo1bfEAVrZtyIJ1QUHsk4oh/WTweIs6g67ydg5nd+qNhPu5E/21eNQ+JxTFvOuwXKcOgdXdeU6dLebFMRgnF+x2vq4+k71v45InGe5WEPkIJmuxxgAF6YnrKbPCQIO3PQK33JFTTCsysPXFWNx3rTCL1k0P8viL0dt6SWfRP8IZ9G+BUXbq8X33kTme7xoDI3v6zndCpJjwQnfBALQsGIKwgZ2vMKAvBjSuHByZ1ZQ9ec5asB00AT2nBO1BZpdEQQxWgZ/f4fi/1e+NuzcgLCD7W7D6jLuCpV12qCv2xq6fp3GLKAAAAA"}, {"slug": "caio", "nome": "Caio Teles", "classe": "Especialista", "trilha": "Médico de Campo", "nex": "20%", "pv": "37", "pe": "20", "san": "28", "thumb": "data:image/webp;base64,UklGRiwDAABXRUJQVlA4ICADAADQEACdASpIAEgAPpFEmkolpCIho+y4sBIJZwDUGvY1+ByTZN71XBvjZ8RoyvoOenPYJ6TBl9BwczIIJt4YAoJh/3N4B3rrcXP67BKodz7Ene6l6+OeJt/c73XU9CCVvx+Oq4/WhTakszIdZ3cvfXQ7WSaCYG27JltpbaEZMdqQu8djd8gQAK+CmMz0h6o3oAD++e68e3+jC1shKvUOFDK7Fl8a1p+96VsBz1nr6PicQg/mmWXjJdFg3qGc5+fVeUIlWxu6QDMqtHRVFWAtkN+p7hcBRZY3UfDm8ZVC/9vhk4dFfQiPp2AeuIZpeWuIdlt6o5QhpFY5hPzcWtLRMEyyvHAybGUSxNXY3j7dtro3ezG/gM1UsSYh216eqiyOWTytp0dg+Q6PqIr9LpMoriUp5knsOcWrXxSEZHjfpEhpMBSx+Inx0yh5+//7fkkqpjK4YNywH87UN0Okj+2bPBvt0KrOTCK2hriD8l4P6H37UTFaMv7+gFeucHFd60Yx64QodQtwTVJKeJ5PLcvLULnwsKEXdwOLzgqhcjSLIONeicfSkCJwcleChge5SffGJeWAgiB9W2f9Om3ui6GGh33zGO87S+ZpyaS0as4RuLBEb74CIrxz0tgkHWBF90VtDiMLcsXEe+IGqMJZ7XUg/3jEQt7wrxtmUbSX0NObQCHLN+AV5n35xr7CzyfPLZKnOpvqh3gEyKbEFnUkDZps8kcwzsORSJnAcpdJS734EP7FopBIH3lMZR6DP5NcY4RD/c5aVK8fe1AxXV6fG+GX/EuhaRKsNhou50C79uzMB30ydotbqAERvWTSZRrTUDNVoAz4/1Rx2TO4N3iDKl874N9+mvPzwScoeahBare8Kl77pbi1Sa/ZnhwOPwwJ9uAsrvakPIHU+/AxFUOghvYwj2ZAgT4J+HqUG/jk0uYBd04uRKAYozWH4Jq6BkMAkty8jcZI2tNp86u+ESc1S6fXq03zMH1+6ME2cnhgq5Ta8aLTSQ+J8Eh+myMaHyZVKyD3JvBYdwn9f/3genIG6ADLvFsPfqLOwaEIZHEa693UVsgAAA=="}, {"slug": "lia", "nome": "Lia Monteiro", "classe": "Ocultista", "trilha": "Conduíte", "nex": "20%", "pv": "26", "pe": "28", "san": "35", "thumb": "data:image/webp;base64,UklGRuADAABXRUJQVlA4INQDAACwEgCdASpIAEgAPpFGmkmlpCIhJTv8kLASCWcA0f70PkL/vnlKA+3OVT+V80OMrvmfsPOzaAX61kXq8aVCd1hz05OiO5JQjwd9iZlLEX/55C0RDPHkyo4ab0v6IZkfru2tC+UOGUe62YDk+vCZPpMTV/bdBSAmCd83cpESrQ6FkBvPG3Dn/FiIessObF7w/4aHvvFVObccYKF7fU35oAD++7bg8v/4Sjn8ns3JFZ55OesWJLZgkcIESXCLPJFEKsEZLWPUWq0r0N451xRHYmeWRSkZPF0/w7zE82INu5ok4Nwy9GbdvBJkT+JPUaT1S47GrU8SfUdfCNyUM2wHfzgB2cQoRQ5+jEdrpVXlys4Kc4jZaTihtexj3oDfqfOfw0ab1RDtpIrkSh5Ma6Ui2wR5O+1f+XmDhXyX+5/6SPt72LZ1fOwy4Sxfq9eX/vFSNfkDJ6Zo5TM/T61U6HeSUi6Afb4ovAPjgbRDrqwv8nE/Xro9y8GbXqq2zMhw/f5r9TV8CS61KRdc9tfdcWEEEy8WgTNp4Ro1vhS0JdI6wwuJ9EYKDiUkfUlgeHIRisVdmVAhFtM1fkElYI3Zx4NZHeW2WfGhPSweN7XXdh4U4/AGNH2gN3VLxf85NrciFOT2q4yAXJGzpDTzB9/tkCLI/UehWc4iXUff1e6E1hYofcWD+nOG60LSlYuOavWLmvB+1MsQGZFNDyctCjtfeuDIaD/jOGjw96vEFUYVGsf7gpcxMmcP1+mw1AE0eBjEwOhUbZ49Ts9jkIA6VmLAztHrj1guMOkDTv12J58JH9IjC9vmwt7+Ws2iH+RpRfRBHoL2hvJcZLR3oj7oDB7goju5B/NNxiN1291zu/7gDWYEqcXzBuxSeyhRI7oqrOFfAwfUxoPjWsnCpMv4/ugVlv1Zn4ltdbRZWwvVrGGAdIct3Y1boJ18LVQ+3wTwAfRg2M1UvmHPaLbHvEDnKD2PgcFDAxfVyqwvvORE0DRmVlzkl5ojstq92aBuFLD0CzQwDja2O2TRPF/J54MG2ebF22cnnRSeLG+MqKSDK88wyjODI2KOdajjQatVnGC8uV+b/MdS8JU+PacckdYlZDvgQ/5DqwUAyuuiqaXDzM4pqV8P4n1bHgH8CBHpF4JCnIo0d4QFiCacCGcO14V+KqHmfOUnQFYdcR2OBil0Lzbhy0X5KEQZO8wClMBmqaFknSZk+OQTGcyOwcOG28Z+bF8x0D+yIhEUfeu7iIxwGr2L3kz76Z6BG8/kuHhHCZeKRQ36NZvGe3tTQ/CgKb0Q1yLELabwa2iQYwAAAA=="}, {"slug": "thalia", "nome": "Thalia", "classe": "", "trilha": "", "nex": "", "pv": "0", "pe": "0", "san": "0", "thumb": "data:image/webp;base64,UklGRpgDAABXRUJQVlA4IIwDAABwEwCdASpIAEgAPpFAmkmlo6IhJ7VcoLASCWcA0nb2diC3O0JXE3+XTeY8vRj0MPWXsFbpz+tx9UFypQJQSVwBxQ4/3uwmOAjDtsRhlEWk2spIUqPgrC3P7Nlka78k+P1x88TLa3BLf6RJ7rwiZRbkJhawHDf8YkR8o7p6XfRM773GtchMyBgb75mZfSJVZoColMBgp/L4f8AAFhkvketOF9zrWAD++e6uz8lh2W5N3fwexZX1b31gI6fxPdDsY7ZWIz/3eJJxPm5FmeaVErRWffY59Bcib6iToBCnLa1SNQ+yip8NNT5xQ4WJesxsPttntcNY8MneTD6wrGllXTeaI2cNRZrZG2onv2DeFGeVB9Foco45qE1SmZ19RAnR9JKofYLyWgnBMKKnP9pe94+7gmOnVfN1Lh5ENkVXDc2zZR7NwXzu2xvLh87NrJ59tOfGyzZ58HGNrF8pXkwSMU5Wrm8b/GLBlBDeMem/WYphTrrr8jzvN4+v9zX0AzC2AaHDSHLEHy8lG69OsEhq4JynDOQxhyda172YQ/+gzmmy5nPeYez7j9jKhFHFQjNt6edDd0ET4frUau0OuUv8N+n7WtJeSqRg1hjROTPpBacJXLmKR8iO+J9RYk5jaF5v/DjUS7EL61Lqqbl3Q/uyQF/AEVQ1GoO+wlqT/KYNf98Gq/KlHnf/b0IZqLG+Z1Pus0o47Hj0Iyb1LxNA3lu77jVXEgDhJyX3+cfogGnmMZHbhM39DzobzFoXEPgOnkVK6tTgruqQAfyN43h8ETWBRP1fuNtn0KLfxvlADGGtbHGNpfVXnK6ixxg6PQfJCq6vJ7porgETZOxKXK2nuVehU1DG2mo7IQ9t/A7cSwSLGOzD1Zoo/2vRfI4Qx6NyDHkUlDCmhIPf7SxQPG61EBp1LHhumiQDlQqPYW7CuEDvJ3N1W61BxZOy8iOtEF3roKCdpH6Syrp3yz5nGxtNL/T9Jk0+UG2ab7aH2q/i+FPE3cqI5I2QoE1l1BCFT+2ZgGSdx1SNI6vaOB9x9t9+Kic5EY40XbmaI8Po4bOXElOekieLWfXgU+X/M5vLMz6I38e8+igxfW0bf6pPeS/2sYv01zJZ+7ipueYFo8Hb3AmAygJU0ae4OF0R/XTHp6TI/WRYEnyPgtWHMELBx/dgq3cikfTBIduiJnagZhrsHYwG45sWAuCc+TsLxH0eAAAAAA=="}];
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseInt(v); return isNaN(n) ? 0 : n; };
+const pct = (a,b) => b>0 ? Math.max(0,Math.min(100,Math.round(a/b*100))) : 0;
+
+let remote = {};
+function render(){
+  const slugs = DEFAULTS.map(d=>d.slug);
+  Object.keys(remote).forEach(k => { if (!slugs.includes(k)) slugs.push(k); });   // personagens criados depois pelo mestre
+  const list = document.getElementById('list');
+  list.innerHTML = slugs.map(slug => {
+    const def = DEFAULTS.find(d=>d.slug===slug) || {};
+    const data = remote[slug] || {}, c = data.campos || {};
+    const nome = (c.nome ?? def.nome ?? slug) || slug;
+    const classe = c.classe ?? def.classe ?? '', trilha = c.trilha ?? def.trilha ?? '', nex = c.nex ?? def.nex ?? '';
+    const tag = [classe, trilha, nex && ('NEX '+nex)].filter(Boolean).join(' · ');
+    const st = k => { const mx = num(c[k+'_mx'] ?? def[k]); const at = c[k+'_at'] !== undefined ? num(c[k+'_at']) : mx; return pct(at,mx); };
+    const thumb = (data.thumb && /^data:image\//.test(data.thumb)) ? data.thumb : def.thumb;
+    return `<a class="char-link" href="${esc(sheetUrl(slug))}">
+      <div class="char-photo" ${thumb?`style="background-image:url('${esc(thumb)}')"`:''}>${thumb?'':'☠'}</div>
+      <div class="char-info"><span class="char-name">${esc(nome)}</span>${tag?`<span class="char-tag">${esc(tag)}</span>`:''}</div>
+      <div class="bars"><div class="bar pv"><div style="width:${st('pv')}%"></div></div><div class="bar pe"><div style="width:${st('pe')}%"></div></div><div class="bar san"><div style="width:${st('san')}%"></div></div></div>
+    </a>`;
+  }).join('');
+}
+render();
+onValue(ref(db,'temporarios'), snap => { remote = snap.val() || {}; render(); }, () => render());
+</script>
+</body>
+</html>
