@@ -1276,6 +1276,17 @@
   }
 
   // ── Assina os listeners em tempo real que são por-personagem (stats + avatar) ──
+  // Atualiza um campo de "pontos atuais" vindo do banco SEM atrapalhar quem está digitando:
+  // ignora se o campo está em foco ou se o texto já é o mesmo. (Reescrever o texto do campo
+  // do PD jogava o cursor pro começo, e os números saíam invertidos: 7 e 6 virava 67.)
+  function setPoolEl(id, val) {
+    const el = document.getElementById(id);
+    if (!el || document.activeElement === el) return;
+    const atual = (el.tagName === 'INPUT' ? el.value : el.textContent).trim();
+    if (atual === String(val)) return;
+    if (el.tagName === 'INPUT') el.value = val; else el.textContent = val;
+  }
+
   function subscribeCharListeners() {
     if (unsubStats)  unsubStats();
     if (unsubAvatar) unsubAvatar();
@@ -1283,10 +1294,10 @@
     unsubStats = onValue(ref(db, statsPath()), (snap) => {
       const data = snap.val();
       if (!data) return;
-      if (data.pv_atual !== undefined)  { const e=document.getElementById('pv_atual');  if(e) { if(e.tagName==='INPUT') e.value=data.pv_atual; else e.textContent=data.pv_atual; } }
-      if (data.pe_atual !== undefined)  { const e=document.getElementById('pe_atual');  if(e) { if(e.tagName==='INPUT') e.value=data.pe_atual; else e.textContent=data.pe_atual; } }
-      if (data.san_atual !== undefined) { const e=document.getElementById('san_atual'); if(e) { if(e.tagName==='INPUT') e.value=data.san_atual; else e.textContent=data.san_atual; } }
-      if (data.pd_atual !== undefined)  { const e=document.getElementById('pd_atual');  if(e) { e.textContent=data.pd_atual;  } }
+      if (data.pv_atual !== undefined)  setPoolEl('pv_atual', data.pv_atual);
+      if (data.pe_atual !== undefined)  setPoolEl('pe_atual', data.pe_atual);
+      if (data.san_atual !== undefined) setPoolEl('san_atual', data.san_atual);
+      if (data.pd_atual !== undefined)  setPoolEl('pd_atual', data.pd_atual);
       if (data.fear !== undefined) { window.currentFear = data.fear; if (window.renderFear) window.renderFear(); }
       setTimeout(saveAll, 200);
     });
