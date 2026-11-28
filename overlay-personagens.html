@@ -136,7 +136,7 @@
 <body>
 
 <div class="stage">
-  <div class="title-stamp">☠ <b>MONTE CARMESIM</b> · PERSONAGENS EM CENA</div>
+  <div class="title-stamp">☠ <b>DAP</b> · PERSONAGENS EM CENA</div>
   <div class="groups" id="groups"></div>
 </div>
 
@@ -244,16 +244,14 @@ function render(){
     groups.appendChild(gWrap);
   });
 
-  // Temporários em cena
-  const tslugs = visibleTmp();
-  if (tslugs.length) {
+  // Temporários em cena — cada um em seu próprio grupo (igual aos players), então quebram de linha certinho
+  visibleTmp().forEach(slug => {
     const gWrap = document.createElement('div');
     gWrap.className = 'pgroup';
-    gWrap.innerHTML = `<div class="pgroup-label">Temporários</div><div class="pgroup-cards ${tslugs.length>1?'multi':''}"></div>`;
-    const cardsWrap = gWrap.querySelector('.pgroup-cards');
-    tslugs.forEach(slug => cardsWrap.appendChild(mkTmpCard(slug)));
+    gWrap.innerHTML = `<div class="pgroup-label">Temporário</div><div class="pgroup-cards"></div>`;
+    gWrap.querySelector('.pgroup-cards').appendChild(mkTmpCard(slug));
     groups.appendChild(gWrap);
-  }
+  });
 
   checkPopups();
   checkTmpPopups();
