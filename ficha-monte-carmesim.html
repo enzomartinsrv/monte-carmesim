@@ -499,6 +499,28 @@
     border-bottom: 1px solid rgba(90,90,90,0.2);
     align-items: end;
   }
+
+  /* ── Linhas extras de Habilidades & Rituais ── */
+  .abilities-item { position: relative; align-items: start; }
+  .hab-ta {
+    width:100%; min-height:14px; border:none; border-bottom:1px solid var(--smoke);
+    background:transparent; color:#1a0a00; font-family:'Barlow Condensed',sans-serif;
+    font-size:9px; line-height:1.25; outline:none; resize:none; overflow:hidden;
+    padding:0; display:block; box-sizing:border-box;
+  }
+  .abilities-item.hab-extra { padding-right: 5mm; }
+  .hab-x {
+    position:absolute; right:0; top:2px; width:4mm; height:4mm; line-height:4mm;
+    border:none; background:transparent; color:#a6231e; cursor:pointer; font-size:10px; padding:0;
+  }
+  .hab-add-wrap { text-align:center; margin:0 0 2mm; }
+  .hab-add {
+    font-family:'Oswald',sans-serif; font-size:8px; letter-spacing:1px; text-transform:uppercase;
+    padding:1mm 4mm; border:1px dashed #8a7f6c; background:transparent; color:#5a3a00;
+    border-radius:3px; cursor:pointer;
+  }
+  .hab-add:hover { background:rgba(0,0,0,0.06); }
+  @media print { .hab-add-wrap, .hab-x { display:none !important; } }
   .abilities-head {
     font-family: 'Oswald', sans-serif;
     font-size: 7px;
@@ -1106,8 +1128,61 @@
   // (precisam ser trocados quando o player muda de aba)
   let unsubStats = null, unsubAvatar = null;
 
+  // ── Habilidades & Rituais: linhas extras (+) ───────────────────────────
+  const HAB_BASE = 8; // linhas fixas do HTML (hab_0 … hab_7)
+  const habArea = () => document.getElementById('hab-area');
+  const habRows = () => habArea() ? Array.from(habArea().querySelectorAll('.abilities-item')).slice(1) : [];
+  function habAutosize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  function habWire(el) {
+    el.addEventListener('change', () => saveAll());
+    el.addEventListener('input',  () => { habAutosize(el); schedSave(); });
+  }
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('hab-ta')) habAutosize(e.target); });
+  function habAutosizeAll() { document.querySelectorAll('#hab-area .hab-ta').forEach(habAutosize); }
+  function habMakeRow(idx) {
+    const row = document.createElement('div');
+    row.className = 'abilities-item hab-extra';
+    ['nome','custo','pag','desc'].forEach(f => {
+      const ta = document.createElement('textarea');
+      ta.className = 'hab-ta'; ta.rows = 1; ta.dataset.save = `hab_${idx}_${f}`;
+      habWire(ta); row.appendChild(ta);
+    });
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'hab-x'; x.title = 'Remover linha'; x.textContent = '✕';
+    x.onclick = () => habRemoveRow(row);
+    row.appendChild(x);
+    habArea().appendChild(row);
+    return row;
+  }
+  window.habAddRow = function() {
+    const row = habMakeRow(habRows().length);
+    row.querySelector('textarea').focus();
+    saveAll();
+  };
+  function habRemoveRow(row) {
+    const rows = habRows();
+    const at = rows.indexOf(row);
+    const filled = Array.from(row.querySelectorAll('textarea')).some(t => t.value.trim());
+    if (filled && !confirm('Remover esta linha? O conteúdo será apagado.')) return;
+    // sobe o conteúdo das linhas seguintes e descarta a última
+    for (let i = at; i < rows.length - 1; i++) {
+      const a = rows[i].querySelectorAll('textarea'), b = rows[i+1].querySelectorAll('textarea');
+      a.forEach((t, k) => { t.value = b[k].value; });
+    }
+    rows[rows.length - 1].remove();
+    habAutosizeAll();
+    saveAll();
+  }
+  function habEnsure(total) {
+    while (habRows().length < total) habMakeRow(habRows().length);
+  }
+  function habReset() {
+    habRows().slice(HAB_BASE).forEach(r => r.remove());
+  }
+
   // ── Limpa todos os campos antes de carregar outro personagem ───────────
   function resetFichaFields() {
+    habReset();
     document.querySelectorAll('input[data-save], textarea[data-save]').forEach(el => { el.value = ''; });
     document.querySelectorAll('.pericias-table .trei-input').forEach(el => { el.value = ''; });
     ['atr_for','atr_agi','atr_int','atr_pre','atr_vig'].forEach(id => {
@@ -1145,6 +1220,9 @@
 
       // Restore all inputs / textareas by data-save key
       if (saved.inputs) {
+        let habMax = HAB_BASE - 1;
+        Object.keys(saved.inputs).forEach(k => { const m = k.match(/^hab_(\d+)_/); if (m) habMax = Math.max(habMax, +m[1]); });
+        habEnsure(habMax + 1);
         Object.entries(saved.inputs).forEach(([key, val]) => {
           const el = document.querySelector(`[data-save="${key}"]`);
           if (el) el.value = val;
@@ -1270,6 +1348,7 @@
       // Recalculate derived stats after loading
       setTimeout(() => {
         recalcAll();
+      requestAnimationFrame(habAutosizeAll);
         syncStats();
       }, 150);
     }
@@ -3149,22 +3228,23 @@ LIMITE CRÉD ░░░░
 
   <!-- HABILIDADES E RITUAIS -->
   <div class="sec-label" style="margin-top:2mm;">Habilidades & Rituais</div>
-  <div class="abilities-area">
+  <div class="abilities-area" id="hab-area">
     <div class="abilities-item" style="font-weight:700;">
       <div class="abilities-head">Nome</div>
       <div class="abilities-head">Custo</div>
       <div class="abilities-head">Página</div>
       <div class="abilities-head">Descritivo</div>
     </div>
-    <div class="abilities-item"><input type="text" data-save="hab_0_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_0_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_0_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_0_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_1_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_1_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_1_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_1_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_2_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_2_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_2_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_2_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_3_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_3_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_3_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_3_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_4_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_4_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_4_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_4_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_5_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_5_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_5_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_5_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_6_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_6_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_6_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_6_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
-    <div class="abilities-item"><input type="text" data-save="hab_7_nome" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_7_custo" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_7_pag" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"><input type="text" data-save="hab_7_desc" style="width:100%;height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-family:'Barlow Condensed',sans-serif;font-size:9px;outline:none;"></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_0_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_0_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_0_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_0_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_1_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_1_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_1_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_1_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_2_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_2_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_2_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_2_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_3_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_3_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_3_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_3_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_4_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_4_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_4_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_4_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_5_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_5_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_5_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_5_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_6_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_6_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_6_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_6_desc"></textarea></div>
+    <div class="abilities-item"><textarea class="hab-ta" rows="1" data-save="hab_7_nome"></textarea><textarea class="hab-ta" rows="1" data-save="hab_7_custo"></textarea><textarea class="hab-ta" rows="1" data-save="hab_7_pag"></textarea><textarea class="hab-ta" rows="1" data-save="hab_7_desc"></textarea></div>
   </div>
+  <div class="hab-add-wrap"><button type="button" class="hab-add" onclick="habAddRow()">＋ Adicionar linha</button></div>
 
   <div class="sep-line"></div>
 
