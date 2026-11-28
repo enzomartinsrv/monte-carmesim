@@ -159,6 +159,69 @@ onValue(ref(db,'overlay/visible'), snap => { visible = snap.val()||{}; render();
 
 function suf(slot){ return slot===1 ? '' : String(slot); }
 
+// ── Temporários (fichas rápidas) marcados com 👁 no hub ──
+let tmp = {};
+onValue(ref(db,'temporarios'), snap => { tmp = snap.val()||{}; render(); });
+const escT = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function tmpStats(t){
+  const c = (t && t.campos) || {};
+  return { pv_atual:c.pv_at, pv_max:c.pv_mx, pe_atual:c.pe_at, pe_max:c.pe_mx, san_atual:c.san_at, san_max:c.san_mx, fear:c.medo };
+}
+function visibleTmp(){ return Object.keys(tmp).filter(slug => visible['tmp_'+slug]); }
+function mkTmpCard(slug){
+  const t = tmp[slug] || {}, c = t.campos || {}, st = tmpStats(t);
+  const num = v => parseInt(v)||0;
+  const pv=num(st.pv_atual), pvM=num(st.pv_max)||1, pe=num(st.pe_atual), peM=num(st.pe_max)||1, san=num(st.san_atual), sanM=num(st.san_max)||1, fear=num(st.fear);
+  const pct=(a,b)=>Math.min(100,Math.max(0,Math.round(a/b*100)));
+  const fc=fear<=4?'#4caf50':fear<=8?'#cddc39':fear<=12?'#ff9800':fear<=16?'#f44336':'#b71c1c';
+  const pips=Array.from({length:20},(_,i)=>{
+    const col=i<4?'#4caf50':i<8?'#cddc39':i<12?'#ff9800':i<16?'#f44336':'#b71c1c';
+    return `<div class="fpip" style="background:${i<fear?col:'rgba(0,0,0,0.12)'}"></div>`;
+  }).join('');
+  const av = t.foto || t.thumb;
+  const avatar = (av && /^data:image\//.test(av)) ? av : '';
+  const tag = [c.classe, c.nex && ('NEX '+c.nex)].filter(Boolean).join(' · ') || 'Temporário';
+  const at = k => (c[k] !== undefined && c[k] !== '') ? escT(c[k]) : '—';
+  const d = document.createElement('div');
+  d.className = 'ccard';
+  d.id = `card-tmp-${slug}`;
+  d.innerHTML = `
+    <div class="ctop">
+      <div class="cavatar">${avatar?`<img src="${escT(avatar)}" alt="">`:'☠'}</div>
+      <div style="flex:1;min-width:0;">
+        <div class="cname">${escT(c.nome||slug)}</div>
+        <div class="ctag">${escT(tag)}</div>
+      </div>
+    </div>
+    <div class="attrs">
+      <div class="attr"><div class="attr-val">${at('a_for')}</div><div class="attr-lbl">FOR</div></div>
+      <div class="attr"><div class="attr-val">${at('a_agi')}</div><div class="attr-lbl">AGI</div></div>
+      <div class="attr"><div class="attr-val">${at('a_int')}</div><div class="attr-lbl">INT</div></div>
+      <div class="attr"><div class="attr-val">${at('a_pre')}</div><div class="attr-lbl">PRE</div></div>
+      <div class="attr"><div class="attr-val">${at('a_vig')}</div><div class="attr-lbl">VIG</div></div>
+    </div>
+    <div class="srow"><div class="slbl">PV</div><div class="bbg"><div class="bfill pv" style="width:${pct(pv,pvM)}%"></div></div><div class="sval">${pv}/${pvM}</div></div>
+    <div class="srow"><div class="slbl">PE</div><div class="bbg"><div class="bfill pe" style="width:${pct(pe,peM)}%"></div></div><div class="sval">${pe}/${peM}</div></div>
+    <div class="srow" style="margin-bottom:0"><div class="slbl">SAN</div><div class="bbg"><div class="bfill san" style="width:${pct(san,sanM)}%"></div></div><div class="sval">${san}/${sanM}</div></div>
+    <div class="fear-wrap">
+      <div class="fear-top"><span class="flbl">☠ MEDO</span><span class="fnum" style="color:${fc}">${fear}/20</span></div>
+      <div class="fpips">${pips}</div>
+    </div>`;
+  return d;
+}
+function checkTmpPopups(){
+  visibleTmp().forEach(slug => {
+    const key = 'tmp_'+slug, st = tmpStats(tmp[slug]), prev = prevStats[key] || {};
+    ['pv','pe','san'].forEach(k => {
+      const a=parseInt(prev[k+'_atual'])||0, b=parseInt(st[k+'_atual'])||0;
+      if (prev[k+'_atual']!==undefined && a!==b) spawnPopup('tmp',slug,k,b-a);
+    });
+    const pf=parseInt(prev.fear)||0, cf=parseInt(st.fear)||0;
+    if (prev.fear!==undefined && pf!==cf) spawnPopup('tmp',slug,'fear',cf-pf);
+    prevStats[key] = JSON.parse(JSON.stringify(st));
+  });
+}
+
 function render(){
   const list = document.getElementById('players-list');
   list.innerHTML = '';
@@ -177,10 +240,22 @@ function render(){
     list.appendChild(gWrap);
   });
 
+  // Temporários em cena
+  const tslugs = visibleTmp();
+  if (tslugs.length) {
+    any = true;
+    const gWrap = document.createElement('div');
+    gWrap.className = 'pgroup'+(tslugs.length>1?' multi':'');
+    gWrap.innerHTML = `<div class="pgroup-label">Temporários</div>`;
+    tslugs.forEach(slug => gWrap.appendChild(mkTmpCard(slug)));
+    list.appendChild(gWrap);
+  }
+
   if (!any) {
     list.innerHTML = '<div style="font-family:\'Share Tech Mono\',monospace;font-size:9px;color:var(--ash);text-align:center;padding:20px 10px;">Nenhum personagem marcado como visível no hub.</div>';
   }
   checkPopups();
+  checkTmpPopups();
 }
 
 function mkCard(name, p, slot){

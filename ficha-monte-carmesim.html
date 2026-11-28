@@ -1424,7 +1424,7 @@
     } else {
       if (mobileTabs) mobileTabs.classList.remove('show');
       if (partyUnsub1) partyUnsub1(); if (partyUnsub2) partyUnsub2();
-      if (partyUnsub3) partyUnsub3(); if (partyUnsub4) partyUnsub4();
+      if (partyUnsub3) partyUnsub3(); if (partyUnsub4) partyUnsub4(); if (partyUnsub5) partyUnsub5();
     }
   };
 
@@ -1460,18 +1460,20 @@
     });
   })();
 
-  let partyUnsub3 = null, partyUnsub4 = null;
+  let partyUnsub3 = null, partyUnsub4 = null, partyUnsub5 = null;
   function subscribePartyPane() {
     if (partyUnsub1) partyUnsub1();
     if (partyUnsub2) partyUnsub2();
     if (partyUnsub3) partyUnsub3();
     if (partyUnsub4) partyUnsub4();
-    let players = {}, visible = {}, combat = {}, npcs = {};
-    const rerender = () => { renderPartyPane(players, visible); renderPartyTracker(combat, npcs, visible, players); };
+    if (partyUnsub5) partyUnsub5();
+    let players = {}, visible = {}, combat = {}, npcs = {}, tmp = {};
+    const rerender = () => { renderPartyPane(players, visible, tmp); renderPartyTracker(combat, npcs, visible, players); };
     partyUnsub1 = onValue(ref(db, 'players'), snap => { players = snap.val() || {}; rerender(); });
     partyUnsub2 = onValue(ref(db, 'overlay/visible'), snap => { visible = snap.val() || {}; rerender(); });
     partyUnsub3 = onValue(ref(db, 'combat'), snap => { combat = snap.val() || {}; rerender(); });
     partyUnsub4 = onValue(ref(db, 'npcs'), snap => { npcs = snap.val() || {}; rerender(); });
+    partyUnsub5 = onValue(ref(db, 'temporarios'), snap => { tmp = snap.val() || {}; rerender(); });
   }
 
   function renderPartyTracker(combat, npcs, visible, players) {
@@ -1520,7 +1522,8 @@
     `;
   }
 
-  function renderPartyPane(players, visible) {
+  function renderPartyPane(players, visible, tmp) {
+    tmp = tmp || {};
     const list = document.getElementById('party-pane-list');
     if (!list) return;
     list.innerHTML = '';
@@ -1562,6 +1565,36 @@
         list.appendChild(card);
         count++;
       });
+    });
+    // ── Personagens temporários marcados como visíveis pelo mestre (👁 na aba "Temporários" do hub) ──
+    const escT = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    Object.entries(tmp).forEach(([slug, t]) => {
+      if (!visible['tmp_' + slug]) return;
+      const c = (t && t.campos) || {};
+      const n = v => parseInt(v) || 0;
+      const pv=n(c.pv_at), pvM=n(c.pv_mx)||1, pe=n(c.pe_at), peM=n(c.pe_mx)||1, san=n(c.san_at), sanM=n(c.san_mx)||1, fear=n(c.medo);
+      const pct=(a,b)=>Math.min(100,Math.max(0,Math.round(a/b*100)));
+      const fc=fear<=4?'#4caf50':fear<=8?'#cddc39':fear<=12?'#ff9800':fear<=16?'#f44336':'#b71c1c';
+      const av = t.foto || t.thumb;
+      const avatar = (av && /^data:image\//.test(av)) ? av : '';
+      const tag = [c.classe, c.nex && ('NEX ' + c.nex)].filter(Boolean).join(' · ');
+      const card = document.createElement('div');
+      card.className = 'pp-card';
+      card.innerHTML = `
+        <div class="pp-top">
+          <div class="pp-avatar">${avatar?`<img src="${escT(avatar)}" alt="">`:'☠'}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="pp-name">${escT(c.nome || slug)}</div>
+            <div class="pp-tag">Temporário${tag ? ' · ' + escT(tag) : ''}</div>
+          </div>
+        </div>
+        <div class="pp-srow"><div class="pp-slbl">PV</div><div class="pp-bbg"><div class="pp-bfill pv" style="width:${pct(pv,pvM)}%"></div></div><div class="pp-sval">${pv}/${pvM}</div></div>
+        <div class="pp-srow"><div class="pp-slbl">PE</div><div class="pp-bbg"><div class="pp-bfill pe" style="width:${pct(pe,peM)}%"></div></div><div class="pp-sval">${pe}/${peM}</div></div>
+        <div class="pp-srow" style="margin-bottom:0;"><div class="pp-slbl">SAN</div><div class="pp-bbg"><div class="pp-bfill san" style="width:${pct(san,sanM)}%"></div></div><div class="pp-sval">${san}/${sanM}</div></div>
+        <div class="pp-fear"><span>☠ Medo</span><span style="color:${fc};font-weight:700;">${fear}/20</span></div>
+      `;
+      list.appendChild(card);
+      count++;
     });
     if (!count) list.innerHTML = '<div class="pp-empty">Nenhum outro personagem visível no momento — o mestre controla quem aparece aqui.</div>';
   }
