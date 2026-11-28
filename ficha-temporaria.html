@@ -22,6 +22,9 @@
   /* barra de status */
   .topbar{max-width:860px;margin:10px auto 0;padding:0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
   .tag{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;color:var(--ash);}
+  .back{font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:3px;padding:4px 10px;text-decoration:none;white-space:nowrap;}
+  .back:hover{border-color:var(--blood);color:var(--blood);}
+  @media (max-width:520px){.topbar .tag{display:none;}}
   .status{font-family:'Share Tech Mono',monospace;font-size:11px;padding:3px 10px;border-radius:12px;background:#fff;border:1px solid var(--line);color:var(--ash);}
   .status.ok{color:#2e7d32;border-color:#2e7d32;} .status.sav{color:var(--gold);border-color:var(--gold);} .status.off{color:var(--crimson);border-color:var(--crimson);}
 
@@ -191,7 +194,7 @@ const inp = (k,extra='') => `<input data-k="${k}" ${extra}>`;
 
 function build(){
   $app.innerHTML = `
-  <div class="topbar"><span class="tag">FICHA TEMPORÁRIA · MONTE CARMESIM</span><span class="status" id="status">conectando…</span></div>
+  <div class="topbar"><div style="display:flex;align-items:center;gap:10px;min-width:0;"><a class="back" href="fichas-temporarias.html">← Voltar</a><span class="tag">FICHA TEMPORÁRIA · MONTE CARMESIM</span></div><span class="status" id="status">conectando…</span></div>
 
   <div class="sheet">
     <div class="head">
