@@ -271,6 +271,62 @@
   .crop-btn.confirm:hover { background:var(--crimson); }
   .crop-btn.cancel { background:#2a2a2a; color:#aaa; }
   .crop-btn.cancel:hover { background:#3a3a3a; }
+
+  /* ── Mensagens (aba do mestre) ── */
+  .mg-wrap{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:14px;align-items:start;}
+  @media(max-width:900px){.mg-wrap{grid-template-columns:1fr;}}
+  .mg-col{display:flex;flex-direction:column;gap:14px;min-width:0;}
+  .mg-card{background:var(--card);border:1px solid var(--border);border-radius:5px;padding:12px;}
+  .mg-h{font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;}
+  .mg-lbl{display:block;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--ash);margin:10px 0 4px;}
+  .mg-card input[type=text],.mg-card select,.mg-card textarea{width:100%;background:var(--dark);color:var(--bone);border:1px solid var(--smoke);border-radius:3px;padding:6px 8px;font-family:'Barlow Condensed',sans-serif;font-size:14px;outline:none;}
+  .mg-card textarea{resize:vertical;min-height:60px;}
+  .mg-card input:focus,.mg-card select:focus,.mg-card textarea:focus{border-color:var(--crimson);}
+  .mg-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-bottom:1px solid var(--border);cursor:default;}
+  .mg-row[data-a]{cursor:pointer;}
+  .mg-row[data-a]:hover{background:rgba(255,255,255,.04);}
+  .mg-row.active{background:rgba(192,57,43,.14);}
+  .mg-rt{flex:1;min-width:0;}
+  .mg-rn{font-family:'Oswald',sans-serif;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mg-rp{font-size:12px;color:var(--ash);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mg-row.unread .mg-rn,.mg-row.unread .mg-rp{color:#fff;font-weight:700;}
+  .mg-dot{width:9px;height:9px;border-radius:50%;background:var(--crimson);flex-shrink:0;}
+  .mg-rtime{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--ash);flex-shrink:0;}
+  .mg-av{width:34px;height:34px;border-radius:50%;background:var(--panel);border:1px solid var(--smoke);overflow:hidden;display:inline-flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:14px;color:var(--bone);flex-shrink:0;}
+  .mg-av img{width:100%;height:100%;object-fit:cover;}
+  .mg-av.sm{width:28px;height:28px;font-size:12px;}
+  .mg-ib{background:none;border:1px solid var(--smoke);color:var(--bone);border-radius:3px;cursor:pointer;padding:2px 7px;font-size:12px;}
+  .mg-ib:hover{border-color:var(--crimson);color:#fff;}
+  .mg-empty{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--ash);line-height:1.6;padding:12px 4px;text-align:center;}
+  .mg-rg{border:1px solid var(--border);border-radius:4px;padding:6px 8px;margin-bottom:6px;}
+  .mg-rgh{display:flex;align-items:center;gap:6px;font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:1px;color:#fff;cursor:pointer;margin-bottom:3px;}
+  .mg-ri{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--bone);padding:2px 0 2px 18px;cursor:pointer;}
+  #mg-recips{max-height:230px;overflow-y:auto;}
+  .mg-modes{display:flex;gap:14px;font-size:13px;color:var(--bone);margin-top:10px;}
+  .mg-modes label{display:flex;align-items:center;gap:5px;cursor:pointer;}
+  .mg-photo-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
+  .mg-card [hidden]{display:none !important;}
+  #mg-img-prev,#mg-reply-prev{display:flex;align-items:center;gap:8px;margin-top:6px;}
+  #mg-img-prev img,#mg-reply-prev img{height:52px;border-radius:4px;}
+  #mg-threads{max-height:300px;overflow-y:auto;}
+  #mg-chat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:8px;}
+  .mg-hl{display:flex;align-items:center;gap:8px;min-width:0;}
+  #mg-msgs{max-height:380px;min-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px;}
+  .mg-msg{max-width:78%;padding:6px 10px 3px;border-radius:10px;font-size:14px;line-height:1.3;word-break:break-word;}
+  .mg-msg.me{align-self:flex-end;background:#3b1a1a;border:1px solid var(--blood);}
+  .mg-msg.them{align-self:flex-start;background:var(--panel);border:1px solid var(--smoke);}
+  .mg-sender{font-family:'Oswald',sans-serif;font-size:10px;letter-spacing:.5px;color:var(--accent);}
+  .mg-time{font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--ash);text-align:right;}
+  .mg-img{display:block;max-width:100%;max-height:220px;border-radius:6px;margin:3px 0;cursor:zoom-in;}
+  #mg-reply{border-top:1px solid var(--border);margin-top:8px;padding-top:6px;}
+  .mg-msg{position:relative;}
+  .mg-mdel{position:absolute;top:2px;right:3px;display:none;background:rgba(0,0,0,.55);border:none;border-radius:3px;cursor:pointer;font-size:11px;padding:1px 4px;}
+  .mg-msg:hover .mg-mdel{display:block;}
+  .mg-sndrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-2px 0 10px;font-size:13px;color:var(--bone);}
+  .mg-sndrow select{width:auto;}
+  #mg-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:10001;display:flex;align-items:center;justify-content:center;cursor:zoom-out;}
+  #mg-lightbox[hidden]{display:none;}
+  #mg-lightbox img{max-width:94vw;max-height:92vh;border-radius:6px;}
 </style>
 </head>
 <body>
@@ -316,6 +372,7 @@
     <div class="op-tabs">
       <button class="op-tab active" data-tab="agentes" onclick="switchOpTab('agentes')">👤 Agentes &amp; NPCs</button>
       <button class="op-tab" data-tab="tmp" onclick="switchOpTab('tmp')">⚡ Temporários <span class="op-tab-n" id="op-tab-n"></span></button>
+      <button class="op-tab" data-tab="msg" onclick="switchOpTab('msg')">💬 Mensagens <span class="op-tab-n" id="op-tab-msg-n"></span></button>
     </div>
     <div id="op-tab-tmp" style="display:none;">
       <div class="sec" style="display:flex;align-items:center;justify-content:space-between;">
@@ -326,6 +383,89 @@
         👁 = aparece no hub dos players e nos overlays (mapa e personagens) · 🚫 = oculto. A vida, o medo e as fichas aparecem aqui em tempo real.
       </div>
       <div id="tmp-grid" class="tmp-grid"><div style="color:var(--ash);font-size:12px;font-family:'Share Tech Mono',monospace;padding:20px;">Carregando personagens...</div></div>
+    </div>
+    <div id="op-tab-msg" style="display:none;">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--ash);margin:6px 0 12px;padding-top:6px;line-height:1.6;">
+        Crie contatos (NPCs de roleplay) e mande mensagens como eles para os personagens — fixos e temporários. Os jogadores respondem pela aba "Mensagens" da ficha e as respostas chegam aqui em tempo real.
+      </div>
+      <div class="mg-wrap">
+        <div class="mg-col">
+          <div class="mg-card">
+            <div class="mg-h"><span>👤 Contatos</span><button class="session-btn secondary" data-a="new-contact">＋ Novo</button></div>
+            <div id="mg-contact-form" hidden style="border:1px dashed var(--smoke);border-radius:4px;padding:8px;margin-bottom:10px;">
+              <div class="mg-photo-row"><span id="mg-c-prev"></span><button class="mg-ib" data-a="c-photo">📷 Foto de perfil</button></div>
+              <label class="mg-lbl">Nome do contato</label>
+              <input type="text" id="mg-c-nome" placeholder="Ex.: Delegado Arruda" maxlength="40">
+              <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:8px;">
+                <button class="session-btn secondary" data-a="cancel-contact">Cancelar</button>
+                <button class="session-btn primary" data-a="save-contact">Salvar</button>
+              </div>
+            </div>
+            <div id="mg-contacts"></div>
+          </div>
+          <div class="mg-card">
+            <div class="mg-h"><span>✉ Nova mensagem</span></div>
+            <label class="mg-lbl" style="margin-top:0;">Enviar como</label>
+            <select id="mg-from"></select>
+            <label class="mg-lbl">Para <span id="mg-sel-n" style="color:var(--accent);"></span> <button class="mg-ib" data-a="clear-sel" style="float:right;font-size:10px;">limpar</button></label>
+            <div id="mg-recips"></div>
+            <div class="mg-modes">
+              <label><input type="radio" name="mg-mode" value="indiv" checked> Individual p/ cada um</label>
+              <label><input type="radio" name="mg-mode" value="group"> Criar grupo</label>
+            </div>
+            <div id="mg-group-box" hidden>
+              <div class="mg-photo-row"><span id="mg-gprev"></span><button class="mg-ib" data-a="g-photo">📷 Foto do grupo</button></div>
+              <label class="mg-lbl">Nome do grupo</label>
+              <input type="text" id="mg-gname" placeholder="Ex.: Equipe de resgate" maxlength="40">
+            </div>
+            <label class="mg-lbl">Mensagem</label>
+            <textarea id="mg-text" placeholder="Escreva como o contato…"></textarea>
+            <div id="mg-img-prev" hidden></div>
+            <div style="display:flex;gap:6px;justify-content:space-between;margin-top:8px;">
+              <button class="mg-ib" data-a="c-img">📷 Anexar foto</button>
+              <button class="session-btn primary" id="mg-send" data-a="send-compose">Enviar</button>
+            </div>
+          </div>
+
+          <div class="mg-card">
+            <div class="mg-h"><span>🔒 Quem vê quem</span></div>
+            <div style="font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--ash);line-height:1.5;margin-bottom:8px;">Controle quem aparece na lista de contatos de cada personagem. Útil para personagens secretos. Conversas que já existem com um contato escondido deixam de aparecer para quem não o vê.</div>
+            <select id="mg-vis-who"></select>
+            <label class="mg-ri" style="padding-left:0;margin-top:6px;"><input type="checkbox" id="mg-vis-both" checked> aplicar nos dois sentidos</label>
+            <div id="mg-vis-body"></div>
+          </div>
+          <div class="mg-card">
+            <div class="mg-h"><span>🧹 Limpeza de mensagens</span></div>
+            <label class="mg-lbl" style="margin-top:0;">Apagar mensagens com mais de</label>
+            <div style="display:flex;gap:6px;align-items:center;"><input type="number" id="mg-clean-days" value="30" min="0" style="width:80px;background:var(--dark);color:var(--bone);border:1px solid var(--smoke);border-radius:3px;padding:6px 8px;"> <span style="color:var(--bone);">dia(s)</span></div>
+            <label class="mg-ri" style="padding-left:0;margin-top:6px;"><input type="checkbox" id="mg-clean-photos"> só as fotos (mantém o texto)</label>
+            <button class="session-btn secondary" data-a="clean-all" style="margin-top:8px;">🧹 Limpar agora</button>
+            <div id="mg-clean-res" class="mg-empty" style="padding:6px 0 0;text-align:left;"></div>
+          </div>
+        </div>
+        <div class="mg-col">
+          <div class="mg-card">
+            <div class="mg-h"><span>💬 Conversas</span></div>
+            <div id="mg-snd" class="mg-sndrow"></div>
+            <div id="mg-threads"></div>
+          </div>
+          <div class="mg-card" id="mg-chat" hidden>
+            <div id="mg-chat-head"></div>
+            <div id="mg-msgs"></div>
+            <div id="mg-reply" hidden>
+              <label class="mg-lbl" style="margin-top:0;">Responder como</label>
+              <select id="mg-reply-as"></select>
+              <textarea id="mg-reply-text" rows="2" placeholder="Resposta… (Enter envia, Shift+Enter quebra linha)" style="margin-top:6px;min-height:44px;"></textarea>
+              <div id="mg-reply-prev" hidden></div>
+              <div style="display:flex;gap:6px;justify-content:space-between;margin-top:6px;">
+                <button class="mg-ib" data-a="r-img">📷 Foto</button>
+                <button class="session-btn primary" data-a="send-reply">Responder</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="mg-lightbox" hidden data-a="unzoom"></div>
     </div>
     <div id="op-tab-agentes">
     <!-- TRACKER DE INICIATIVA -->
@@ -635,7 +775,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, set, get, onValue, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, set, get, onValue, update, push, query, limitToLast, onChildAdded, onChildRemoved } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 
 const fbApp = initializeApp({
@@ -699,6 +839,7 @@ window.switchSistema = (sistema) => {
 window.switchOpTab = (tab) => {
   document.getElementById('op-tab-agentes').style.display = tab==='agentes' ? 'block' : 'none';
   document.getElementById('op-tab-tmp').style.display     = tab==='tmp' ? 'block' : 'none';
+  document.getElementById('op-tab-msg').style.display     = tab==='msg' ? 'block' : 'none';
   document.querySelectorAll('.op-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
 };
 
@@ -1730,6 +1871,512 @@ window.newTmpChar = () => {
   addLog('Personagem temporário criado: "'+nome.trim()+'"','alert');
   window.open(tmpUrl(slug),'_blank');
 };
+
+
+/* ── Sons 8/16-bit (WebAudio, sem arquivos) ── */
+const MW_SOUNDS = [
+  { id:'blip',  nome:'Blip 8-bit',      n:[[880,.06,'square'],[1320,.09,'square']] },
+  { id:'coin',  nome:'Moeda',           n:[[988,.06,'square'],[1319,.24,'square']] },
+  { id:'power', nome:'Power-up 16-bit', n:[[523,.07,'triangle'],[659,.07,'triangle'],[784,.07,'triangle'],[1047,.18,'triangle']] },
+  { id:'alert', nome:'Alerta retrô',    n:[[660,.08,'square'],[0,.04],[660,.08,'square'],[0,.04],[880,.12,'square']] },
+  { id:'laser', nome:'Laser pixel',     n:[[1800,.16,'sawtooth',300]] },
+  { id:'chime', nome:'Sino chiptune',   n:[[784,.1,'pulse'],[988,.1,'pulse'],[1175,.24,'pulse']] }
+];
+let _mwCtx = null, _mwPulse = null;
+function mwAudio(){
+  try { _mwCtx = _mwCtx || new (window.AudioContext || window.webkitAudioContext)(); if (_mwCtx.state === 'suspended') _mwCtx.resume(); return _mwCtx; }
+  catch (e) { return null; }
+}
+function mwPulseWave(c){
+  if (_mwPulse) return _mwPulse;
+  const N = 32, re = new Float32Array(N), im = new Float32Array(N), d = 0.25;
+  for (let n = 1; n < N; n++) im[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * d);
+  return (_mwPulse = c.createPeriodicWave(re, im));
+}
+function mwSoundCfg(){
+  let c = {}; try { c = JSON.parse(localStorage.getItem('mwSound') || '{}'); } catch (e) {}
+  return { on: c.on !== false, id: MW_SOUNDS.some(s => s.id === c.id) ? c.id : 'blip', vol: typeof c.vol === 'number' ? c.vol : 0.6 };
+}
+function mwSoundSave(c){ try { localStorage.setItem('mwSound', JSON.stringify(c)); } catch (e) {} }
+function mwPlaySound(id, vol){
+  const c = mwAudio(); if (!c) return;
+  const def = MW_SOUNDS.find(s => s.id === id) || MW_SOUNDS[0];
+  const master = c.createGain(); master.gain.value = Math.max(0, Math.min(1, vol)) * 0.22; master.connect(c.destination);
+  let t = c.currentTime + 0.02;
+  def.n.forEach(([f, d, type, f2]) => {
+    if (f > 0) {
+      const o = c.createOscillator(), g = c.createGain();
+      if (type === 'pulse') o.setPeriodicWave(mwPulseWave(c)); else o.type = type || 'square';
+      o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.008);
+      g.gain.setValueAtTime(1, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+    }
+    t += d;
+  });
+}
+document.addEventListener('pointerdown', () => { mwAudio(); }, { once: true });   // libera o áudio no 1º toque
+
+/* ═════ MENSAGENS — painel do mestre ═════
+   Mesmo esquema de dados das fichas (ver comentário no widget):
+   msg/contacts · msg/groups · msg/threads · msg/inbox · msg/messages · msg/mestre/<tid> (lido pelo mestre) */
+(function initHubMessages(){
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const san = s => String(s).replace(/[.#$\[\]\/\s~]/g, '_');
+  const dmId = (a, b) => 'dm_' + [a, b].sort().join('~');
+  const hhmm = ts => { const d = new Date(ts); return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
+  const $ = id => document.getElementById(id);
+
+  let players = {}, tmp = {}, contacts = {}, groups = {}, inboxAll = {}, mestreRead = {};
+  let selected = new Set(), mode = 'indiv', composeImg = null, groupImg = null, contactImg = null, editingContact = null;
+  let curThread = null, curToken = 0, curUnsub = null, replyImg = null;
+  let oculto = {}, bloq = {}, prevTs = {}, soundReady = false, visWho = '';
+
+  const dirChars = () => {
+    const d = {};
+    Object.entries(players).forEach(([pn, p]) => {
+      for (let slot = 1; slot <= 4; slot++) {
+        const suf = slot === 1 ? '' : String(slot);
+        const nome = String(((p['ficha' + suf] || {}).inputs || {}).id_nome || '').trim();
+        if (!nome) continue;
+        d['fx_' + san(pn) + '_' + slot] = { nome, foto: p['avatar' + suf] || '', player: pn, tipo: 'fx' };
+      }
+    });
+    const defs = (typeof TMP_DEFAULTS !== 'undefined') ? TMP_DEFAULTS : [];
+    const slugs = new Set([...defs.map(x => x.slug), ...Object.keys(tmp)]);
+    slugs.forEach(k => {
+      const def = defs.find(x => x.slug === k) || {}, t = tmp[k] || {}, c = t.campos || {};
+      const th = (t.thumb && /^data:image\//.test(t.thumb)) ? t.thumb : (t.foto || def.thumb || '');
+      d['tp_' + k] = { nome: String(c.nome ?? def.nome ?? k) || k, foto: th, player: 'Temporário', tipo: 'tp' };
+    });
+    return d;
+  };
+  const dirAll = () => {
+    const d = dirChars();
+    Object.entries(contacts).forEach(([id, c]) => { d['c_' + id] = { nome: (c && c.nome) || 'Contato', foto: (c && c.foto) || '', tipo: 'c' }; });
+    return d;
+  };
+  const av = (o, cls) => `<span class="mg-av ${cls || ''}">${o && o.foto && /^data:image\//.test(o.foto) ? `<img src="${esc(o.foto)}" alt="">` : esc(((o && o.nome) || '?').trim().charAt(0).toUpperCase())}</span>`;
+
+  const MAX_IMG_CHARS = 110000;   // ~80 KB: mantém o Firebase leve
+  function readImage(file, side, q, square){
+    return new Promise((res, rej) => {
+      const r = new FileReader(); r.onerror = rej;
+      r.onload = () => {
+        const im = new Image(); im.onerror = rej;
+        im.onload = () => {
+          if (square) {
+            const c = document.createElement('canvas'), g = c.getContext('2d'), s0 = Math.min(im.width, im.height);
+            c.width = c.height = side;
+            g.drawImage(im, (im.width - s0) / 2, (im.height - s0) / 2, s0, s0, 0, 0, side, side);
+            return res(c.toDataURL('image/jpeg', q));
+          }
+          const tries = [[side, q], [side * 0.8, q * 0.85], [side * 0.65, q * 0.7], [side * 0.5, q * 0.55], [side * 0.4, 0.45]];
+          let out = '';
+          for (const [mx, qq] of tries) {
+            const k = Math.min(1, mx / Math.max(im.width, im.height));
+            const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/webp', qq);
+            if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', qq);
+            if (out.length <= MAX_IMG_CHARS) break;
+          }
+          res(out);
+        };
+        im.src = r.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  const pickFile = (cb) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); };
+
+  /* ── assinaturas ── */
+  onValue(ref(db, 'players'), s => { players = s.val() || {}; renderAll(); });
+  onValue(ref(db, 'temporarios'), s => { tmp = s.val() || {}; renderAll(); });
+  onValue(ref(db, 'msg/contacts'), s => { contacts = s.val() || {}; renderAll(); });
+  onValue(ref(db, 'msg/groups'), s => { groups = s.val() || {}; renderThreads(); });
+  onValue(ref(db, 'msg/mestre'), s => { mestreRead = s.val() || {}; renderThreads(); });
+  onValue(ref(db, 'msg/oculto'), s => { oculto = s.val() || {}; renderVis(); });
+  onValue(ref(db, 'msg/bloq'),   s => { bloq = s.val() || {};   renderVis(); });
+  onValue(ref(db, 'msg/inbox'), s => {
+    inboxAll = s.val() || {};
+    // som quando um jogador manda mensagem
+    const last = {};
+    Object.values(inboxAll).forEach(ths => Object.entries(ths || {}).forEach(([tid, v]) => { if (v && v.ts && (!last[tid] || v.ts >= last[tid].ts)) last[tid] = v; }));
+    const fresh = Object.entries(last).filter(([tid, v]) => v.ts > (prevTs[tid] || 0) && !String(v.de).startsWith('c_'));
+    if (soundReady && fresh.length) { const c = mwSoundCfg(); if (c.on) mwPlaySound(c.id, c.vol); }
+    prevTs = {}; Object.entries(last).forEach(([tid, v]) => { prevTs[tid] = v.ts; });
+    soundReady = true;
+    renderThreads();
+  });
+
+  let rafId = 0;
+  function renderAll(){ cancelAnimationFrame(rafId); rafId = requestAnimationFrame(() => { renderContacts(); renderComposeFrom(); renderRecips(); renderThreads(); renderVis(); refreshOpenChat(); }); }
+  // nome/foto mudaram numa ficha → atualiza o que está aberto
+  function refreshOpenChat(){
+    if (!curThread) return;
+    paintChatHead();
+    const d = dirAll();
+    document.querySelectorAll('#mg-msgs .mg-sender[data-de]').forEach(e => { e.textContent = (d[e.dataset.de] || { nome: 'Desconhecido' }).nome; });
+  }
+
+  /* ── contatos ── */
+  function renderContacts(){
+    const box = $('mg-contacts'); if (!box) return;
+    const list = Object.entries(contacts).sort((a, b) => String(a[1].nome).localeCompare(String(b[1].nome)));
+    box.innerHTML = list.length ? list.map(([id, c]) => `
+      <div class="mg-row">${av(c)}<div class="mg-rt"><div class="mg-rn">${esc(c.nome)}</div></div>
+        <button class="mg-ib" data-a="edit-contact" data-id="${esc(id)}" title="Editar">✎</button>
+        <button class="mg-ib" data-a="del-contact" data-id="${esc(id)}" title="Excluir">✕</button></div>`).join('')
+      : `<div class="mg-empty">Nenhum contato. Crie um para mandar mensagens como um personagem.</div>`;
+  }
+  function openContactForm(id){
+    editingContact = id || null;
+    contactImg = id ? ((contacts[id] || {}).foto || null) : null;
+    $('mg-contact-form').hidden = false;
+    $('mg-c-nome').value = id ? ((contacts[id] || {}).nome || '') : '';
+    paintContactPrev();
+    $('mg-c-nome').focus();
+  }
+  function paintContactPrev(){ $('mg-c-prev').innerHTML = av({ nome: $('mg-c-nome').value || '?', foto: contactImg }); }
+  async function saveContact(){
+    const nome = $('mg-c-nome').value.trim();
+    if (!nome) return alert('Dê um nome ao contato.');
+    const id = editingContact || push(ref(db, 'msg/contacts')).key;
+    await update(ref(db, 'msg/contacts/' + id), { nome, foto: contactImg || '' });
+    $('mg-contact-form').hidden = true; editingContact = null; contactImg = null;
+  }
+  async function delContact(id){
+    const c = contacts[id]; if (!c) return;
+    if (!confirm('Excluir o contato "' + c.nome + '"? As conversas antigas continuam salvas, mas ele aparecerá como "Desconhecido" para os jogadores.')) return;
+    await update(ref(db, 'msg'), { ['contacts/' + id]: null });
+  }
+
+  /* ── nova mensagem ── */
+  function renderComposeFrom(){
+    const sel = $('mg-from'); if (!sel) return;
+    const keep = sel.value;
+    const list = Object.entries(contacts).sort((a, b) => String(a[1].nome).localeCompare(String(b[1].nome)));
+    sel.innerHTML = list.length ? list.map(([id, c]) => `<option value="c_${esc(id)}">${esc(c.nome)}</option>`).join('') : `<option value="">— crie um contato —</option>`;
+    if (keep && list.some(([id]) => 'c_' + id === keep)) sel.value = keep;
+  }
+  function renderRecips(){
+    const box = $('mg-recips'); if (!box) return;
+    const d = dirChars();
+    const byPlayer = {};
+    Object.entries(d).forEach(([k, o]) => { (byPlayer[o.player] = byPlayer[o.player] || []).push([k, o]); });
+    const order = Object.keys(byPlayer).sort((a, b) => (a === 'Temporário') - (b === 'Temporário') || a.localeCompare(b));
+    box.innerHTML = order.map(p => {
+      const items = byPlayer[p], all = items.every(([k]) => selected.has(k));
+      return `<div class="mg-rg"><label class="mg-rgh"><input type="checkbox" data-a="sel-player" data-p="${esc(p)}" ${all ? 'checked' : ''}> ${p === 'Temporário' ? '⚡ Temporários' : '👤 ' + esc(p)}</label>
+        ${items.map(([k, o]) => `<label class="mg-ri"><input type="checkbox" data-a="sel" data-k="${esc(k)}" ${selected.has(k) ? 'checked' : ''}> ${esc(o.nome)}</label>`).join('')}</div>`;
+    }).join('') || `<div class="mg-empty">Nenhum personagem encontrado.</div>`;
+    const n = $('mg-sel-n'); if (n) n.textContent = selected.size ? selected.size + ' selecionado(s)' : '';
+  }
+  function paintComposeImg(){
+    const p = $('mg-img-prev'); p.hidden = !composeImg;
+    p.innerHTML = composeImg ? `<img src="${esc(composeImg)}" alt=""><button class="mg-ib" data-a="rm-cimg">✕</button>` : '';
+  }
+  function addMsg(u, tid, members, from, texto, img, ts){
+    const id = push(ref(db, 'msg/messages/' + tid)).key;
+    u['messages/' + tid + '/' + id] = Object.assign({ de: from, ts }, texto ? { t: texto } : {}, img ? { img } : {});
+    const prev = texto ? texto.slice(0, 70) : '📷 Foto';
+    members.forEach(m => {
+      u['threads/' + tid + '/membros/' + m] = true;
+      u['inbox/' + m + '/' + tid + '/ts'] = ts;
+      u['inbox/' + m + '/' + tid + '/de'] = from;
+      u['inbox/' + m + '/' + tid + '/prev'] = prev;
+    });
+    u['inbox/' + from + '/' + tid + '/lido'] = ts;
+    u['mestre/' + tid] = ts;
+  }
+  async function sendCompose(){
+    const from = $('mg-from').value;
+    if (!from) return alert('Crie um contato primeiro para enviar como ele.');
+    const to = [...selected];
+    if (!to.length) return alert('Escolha ao menos um destinatário.');
+    const texto = $('mg-text').value.trim();
+    if (!texto && !composeImg) return alert('Escreva uma mensagem ou anexe uma foto.');
+    const ts = Date.now(), u = {};
+    if (mode === 'group') {
+      const gid = 'g_' + push(ref(db, 'msg/groups')).key;
+      const nome = $('mg-gname').value.trim() || 'Grupo';
+      u['groups/' + gid] = { nome, foto: groupImg || '' };
+      addMsg(u, gid, [from, ...to], from, texto, composeImg, ts);
+    } else {
+      to.forEach(r => addMsg(u, dmId(from, r), [from, r], from, texto, composeImg, ts));
+    }
+    const btn = $('mg-send'); btn.disabled = true;
+    try {
+      await update(ref(db, 'msg'), u);
+      $('mg-text').value = ''; composeImg = null; paintComposeImg();
+      if (mode === 'group') { groupImg = null; $('mg-gname').value = ''; paintGroupPrev(); }
+      btn.textContent = '✓ Enviado'; setTimeout(() => { btn.textContent = 'Enviar'; }, 1400);
+    } catch (e) { alert('Não consegui enviar. Confira a conexão e as regras do Firebase (caminho msg/).'); }
+    btn.disabled = false;
+  }
+  function paintGroupPrev(){ $('mg-gprev').innerHTML = av({ nome: $('mg-gname').value || 'G', foto: groupImg }); }
+  function setMode(m){
+    mode = m;
+    $('mg-group-box').hidden = m !== 'group';
+    document.querySelectorAll('input[name="mg-mode"]').forEach(r => { r.checked = r.value === m; });
+  }
+
+  /* ── conversas ── */
+  function buildThreads(){
+    const T = {};
+    Object.entries(inboxAll).forEach(([k, ths]) => {
+      Object.entries(ths || {}).forEach(([tid, v]) => {
+        if (!v || !v.ts) return;
+        const t = T[tid] || (T[tid] = { tid, ts: 0, members: new Set() });
+        t.members.add(k);
+        if (v.ts >= t.ts) { t.ts = v.ts; t.prev = v.prev; t.de = v.de; }
+      });
+    });
+    return Object.values(T).sort((a, b) => b.ts - a.ts);
+  }
+  const dmKeys = tid => tid.slice(3).split('~');
+  function threadTitle(t, d){
+    if (t.tid.startsWith('g_')) { const g = groups[t.tid] || {}; return { nome: g.nome || 'Grupo', foto: g.foto || '', sub: 'grupo · ' + t.members.size + ' membros' }; }
+    const [a, b] = dmKeys(t.tid), A = d[a] || { nome: 'Desconhecido' }, B = d[b] || { nome: 'Desconhecido' };
+    const c = a.startsWith('c_') ? A : (b.startsWith('c_') ? B : null);
+    const other = c === A ? B : A;
+    return c ? { nome: other.nome, foto: other.foto, sub: 'com ' + c.nome } : { nome: A.nome + ' ↔ ' + B.nome, foto: A.foto, sub: 'entre jogadores' };
+  }
+  function renderThreads(){
+    const box = $('mg-threads'); if (!box) return;
+    const d = dirAll(), list = buildThreads();
+    let nUn = 0;
+    box.innerHTML = list.length ? list.map(t => {
+      const ti = threadTitle(t, d), un = t.ts > (mestreRead[t.tid] || 0) && !String(t.de).startsWith('c_');
+      if (un) nUn++;
+      return `<div class="mg-row ${un ? 'unread' : ''} ${curThread && curThread.tid === t.tid ? 'active' : ''}" data-a="open-thread" data-tid="${esc(t.tid)}">${av(ti)}<div class="mg-rt"><div class="mg-rn">${esc(ti.nome)}</div><div class="mg-rp"><i>${esc(ti.sub)}</i> · ${esc(((d[t.de] || {}).nome || '?').split(' ')[0])}: ${esc(t.prev || '')}</div></div><div class="mg-rtime">${hhmm(t.ts)}</div>${un ? '<span class="mg-dot"></span>' : ''}</div>`;
+    }).join('') : `<div class="mg-empty">Nenhuma conversa ainda. Quando você (ou um jogador) mandar a primeira mensagem, ela aparece aqui.</div>`;
+    const n = $('op-tab-msg-n'); if (n) n.textContent = nUn ? '● ' + nUn : '';
+  }
+
+  /* ── conversa aberta ── */
+  function threadMembers(tid){
+    if (tid.startsWith('dm_')) return Promise.resolve(dmKeys(tid));
+    return get(ref(db, 'msg/threads/' + tid + '/membros')).then(s => Object.keys(s.val() || {})).catch(() => []);
+  }
+  async function openThread(tid){
+    const my = ++curToken;
+    if (curUnsub) { curUnsub(); curUnsub = null; }
+    const members = await threadMembers(tid);
+    if (my !== curToken) return;
+    curThread = { tid, members }; replyImg = null;
+    const d = dirAll();
+    const t = { tid, members: new Set(members) };
+    const ti = threadTitle(t, d);
+    const contactKeys = members.filter(k => k.startsWith('c_'));
+    $('mg-chat').hidden = false;
+    paintChatHead();
+    $('mg-msgs').innerHTML = '';
+    const rep = $('mg-reply');
+    if (contactKeys.length) {
+      rep.hidden = false;
+      $('mg-reply-as').innerHTML = contactKeys.map(k => `<option value="${esc(k)}">${esc((d[k] || {}).nome || 'Contato')}</option>`).join('');
+      $('mg-reply-text').value = ''; paintReplyImg();
+    } else rep.hidden = true;
+    const q = query(ref(db, 'msg/messages/' + tid), limitToLast(150));
+    const u1 = onChildAdded(q, snap => {
+      if (my !== curToken) return;
+      appendHubMsg(snap.val(), tid, snap.key);
+      update(ref(db, 'msg/mestre'), { [tid]: Date.now() }).catch(() => {});
+    });
+    const u2 = onChildRemoved(q, snap => { if (my !== curToken) return; const el = document.querySelector('#mg-msgs [data-id="' + snap.key + '"]'); if (el) el.remove(); });
+    curUnsub = () => { u1(); u2(); };
+    renderThreads();
+    $('mg-chat').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  function paintChatHead(){
+    if (!curThread) return;
+    const d = dirAll(), ti = threadTitle({ tid: curThread.tid, members: new Set(curThread.members) }, d);
+    $('mg-chat-head').innerHTML = `<div class="mg-hl">${av(ti, 'sm')}<div class="mg-rt"><div class="mg-rn">${esc(ti.nome)}</div><div class="mg-rp"><i>${esc(ti.sub)}</i></div></div></div>
+      <div><button class="mg-ib" data-a="trim-thread" title="Manter só as últimas mensagens">🧹</button> <button class="mg-ib" data-a="del-thread" title="Apagar conversa inteira">🗑</button> <button class="mg-ib" data-a="close-thread" title="Fechar">✕</button></div>`;
+  }
+  function appendHubMsg(m, tid, id){
+    const box = $('mg-msgs'); if (!box || !m) return;
+    const d = dirAll(), s = d[m.de] || { nome: 'Desconhecido' }, mine = String(m.de).startsWith('c_');
+    const el = document.createElement('div');
+    el.className = 'mg-msg ' + (mine ? 'me' : 'them');
+    if (id) el.dataset.id = id;
+    el.innerHTML = `<button class="mg-mdel" data-a="del-msg" data-id="${esc(id || '')}" title="Apagar esta mensagem">🗑</button><div class="mg-sender" data-de="${esc(m.de)}">${esc(s.nome)}</div>`
+      + (m.img ? `<img class="mg-img" data-a="zoom" src="${esc(m.img)}" alt="">` : '')
+      + (m.t ? `<div>${esc(m.t).replace(/\n/g, '<br>')}</div>` : '')
+      + `<div class="mg-time">${hhmm(m.ts || Date.now())}</div>`;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.appendChild(el);
+    if (atBottom || mine) box.scrollTop = box.scrollHeight;
+  }
+  function paintReplyImg(){
+    const p = $('mg-reply-prev'); p.hidden = !replyImg;
+    p.innerHTML = replyImg ? `<img src="${esc(replyImg)}" alt=""><button class="mg-ib" data-a="rm-rimg">✕</button>` : '';
+  }
+  async function sendReply(){
+    if (!curThread) return;
+    const from = $('mg-reply-as').value, texto = $('mg-reply-text').value.trim();
+    if (!from || (!texto && !replyImg)) return;
+    const u = {};
+    addMsg(u, curThread.tid, Array.from(new Set([...curThread.members, from])), from, texto, replyImg, Date.now());
+    $('mg-reply-text').value = ''; const img = replyImg; replyImg = null; paintReplyImg();
+    try { await update(ref(db, 'msg'), u); }
+    catch (e) { alert('Não consegui enviar.'); $('mg-reply-text').value = texto; replyImg = img; paintReplyImg(); }
+  }
+  async function delThread(){
+    if (!curThread) return;
+    if (!confirm('Apagar esta conversa para todos? Não dá para desfazer.')) return;
+    const { tid, members } = curThread, u = {};
+    u['messages/' + tid] = null; u['threads/' + tid] = null; u['groups/' + tid] = null; u['mestre/' + tid] = null;
+    members.forEach(m => { u['inbox/' + m + '/' + tid] = null; });
+    Object.keys(inboxAll).forEach(k => { if (inboxAll[k] && inboxAll[k][tid]) u['inbox/' + k + '/' + tid] = null; });
+    await update(ref(db, 'msg'), u);
+    closeThread();
+  }
+  function closeThread(){
+    curToken++; if (curUnsub) { curUnsub(); curUnsub = null; }
+    curThread = null; $('mg-chat').hidden = true; renderThreads();
+  }
+
+  /* ── apagar mensagens ── */
+  async function delMsg(id){
+    if (!curThread || !id) return;
+    if (!confirm('Apagar esta mensagem para todos?')) return;
+    await update(ref(db, 'msg'), { ['messages/' + curThread.tid + '/' + id]: null });
+  }
+  async function applyDeletes(u){
+    const keys = Object.keys(u);
+    for (let i = 0; i < keys.length; i += 300) {
+      const part = {}; keys.slice(i, i + 300).forEach(k => { part[k] = null; });
+      await update(ref(db, 'msg'), part);
+    }
+  }
+  async function trimThread(){
+    if (!curThread) return;
+    const n = parseInt(prompt('Manter só as últimas quantas mensagens desta conversa?', '30'));
+    if (isNaN(n) || n < 0) return;
+    const snap = await get(ref(db, 'msg/messages/' + curThread.tid));
+    const arr = Object.entries(snap.val() || {}).sort((a, b) => (a[1].ts || 0) - (b[1].ts || 0));
+    const old = arr.slice(0, Math.max(0, arr.length - n));
+    if (!old.length) return alert('Nada para apagar: a conversa já tem ' + arr.length + ' mensagens.');
+    if (!confirm('Apagar as ' + old.length + ' mensagens mais antigas desta conversa?')) return;
+    const u = {}; old.forEach(([id]) => { u['messages/' + curThread.tid + '/' + id] = null; });
+    await applyDeletes(u);
+  }
+  async function cleanAll(){
+    const days = Math.max(0, parseFloat($('mg-clean-days').value) || 0), photosOnly = $('mg-clean-photos').checked;
+    const cut = Date.now() - days * 864e5, res = $('mg-clean-res');
+    res.textContent = 'Procurando…';
+    const snap = await get(ref(db, 'msg/messages')), all = snap.val() || {};
+    const u = {}; let nMsg = 0, nImg = 0;
+    Object.entries(all).forEach(([tid, ms]) => Object.entries(ms || {}).forEach(([id, m]) => {
+      if (!m || !((m.ts || 0) < cut)) return;
+      if (photosOnly) {
+        if (!m.img) return;
+        nImg++;
+        if (m.t) u['messages/' + tid + '/' + id + '/img'] = null; else { u['messages/' + tid + '/' + id] = null; nMsg++; }
+      } else { u['messages/' + tid + '/' + id] = null; nMsg++; if (m.img) nImg++; }
+    }));
+    if (!Object.keys(u).length) { res.textContent = 'Nada encontrado com mais de ' + days + ' dia(s).'; return; }
+    res.textContent = '';
+    if (!confirm((photosOnly ? 'Remover ' + nImg + ' foto(s)' : 'Apagar ' + nMsg + ' mensagem(ns) (' + nImg + ' com foto)') + ' com mais de ' + days + ' dia(s)? Não dá para desfazer.')) return;
+    await applyDeletes(u);
+    res.textContent = '✓ Feito: ' + (photosOnly ? nImg + ' foto(s) removida(s)' : nMsg + ' mensagem(ns) apagada(s)') + '.';
+  }
+
+  /* ── quem vê quem ── */
+  function renderVis(){
+    const sel = $('mg-vis-who'), body = $('mg-vis-body'); if (!sel || !body) return;
+    const d = dirChars();
+    const keys = Object.keys(d).sort((a, b) => (d[a].player === 'Temporário') - (d[b].player === 'Temporário') || d[a].player.localeCompare(d[b].player) || d[a].nome.localeCompare(d[b].nome));
+    if (visWho && !d[visWho]) visWho = '';
+    sel.innerHTML = '<option value="">— escolha um personagem —</option>' + keys.map(k => `<option value="${esc(k)}" ${k === visWho ? 'selected' : ''}>${esc(d[k].nome)} (${esc(d[k].player)})</option>`).join('');
+    if (!visWho) { body.innerHTML = `<div class="mg-empty">Escolha um personagem para controlar quem aparece nos contatos dele (e se ele aparece para os outros).</div>`; return; }
+    const me = d[visWho];
+    const others = keys.filter(k => k !== visWho && d[k].tipo === me.tipo && (me.tipo === 'tp' || d[k].player !== me.player));
+    body.innerHTML = `
+      <label class="mg-rgh" style="margin-top:8px;"><input type="checkbox" data-a="vis-hide" ${oculto[visWho] ? 'checked' : ''}> 🕶 Esconder ${esc(me.nome)} dos contatos de todos</label>
+      <div class="mg-lbl">${esc(me.nome)} pode ver:</div>
+      ${others.length ? others.map(k => `<label class="mg-ri"><input type="checkbox" data-a="vis-see" data-t="${esc(k)}" ${((bloq[visWho] || {})[k]) ? '' : 'checked'}> ${esc(d[k].nome)} <small style="color:var(--ash);">${esc(d[k].player)}</small>${oculto[k] ? ' <small style="color:var(--accent);">🕶 oculto</small>' : ''}</label>`).join('') : '<div class="mg-empty">Sem outros personagens.</div>'}`;
+  }
+  async function visToggle(t){
+    const a = t.dataset.a;
+    if (a === 'vis-hide') { await update(ref(db, 'msg'), { ['oculto/' + visWho]: t.checked ? true : null }); }
+    else if (a === 'vis-see') {
+      const k = t.dataset.t, both = $('mg-vis-both').checked, u = {};
+      u['bloq/' + visWho + '/' + k] = t.checked ? null : true;
+      if (both) u['bloq/' + k + '/' + visWho] = t.checked ? null : true;
+      await update(ref(db, 'msg'), u);
+    }
+  }
+
+  /* ── som das mensagens ── */
+  function renderSound(){
+    const box = $('mg-snd'); if (!box) return;
+    const c = mwSoundCfg();
+    box.innerHTML = `<label class="mg-ri" style="padding:0;"><input type="checkbox" data-a="snd-on" ${c.on ? 'checked' : ''}> 🔔 Som</label>
+      <select id="mg-snd-sel" data-a="snd-sel" style="width:auto;">${MW_SOUNDS.map(s => `<option value="${s.id}" ${s.id === c.id ? 'selected' : ''}>${esc(s.nome)}</option>`).join('')}</select>
+      <button class="mg-ib" data-a="snd-test">▶ Testar</button>
+      <input type="range" min="0" max="100" value="${Math.round(c.vol * 100)}" data-a="snd-vol" style="width:80px;accent-color:#c0392b;">`;
+  }
+
+  /* ── eventos ── */
+  document.addEventListener('click', e => {
+    const root = $('op-tab-msg'); if (!root || !root.contains(e.target)) return;
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a;
+    if (a === 'new-contact') openContactForm(null);
+    else if (a === 'edit-contact') openContactForm(t.dataset.id);
+    else if (a === 'del-contact') delContact(t.dataset.id);
+    else if (a === 'cancel-contact') { $('mg-contact-form').hidden = true; }
+    else if (a === 'save-contact') saveContact();
+    else if (a === 'c-photo') pickFile(async f => { contactImg = await readImage(f, 128, 0.82, true); paintContactPrev(); });
+    else if (a === 'g-photo') pickFile(async f => { groupImg = await readImage(f, 128, 0.82, true); paintGroupPrev(); });
+    else if (a === 'c-img') pickFile(async f => { composeImg = await readImage(f, 800, 0.7, false); paintComposeImg(); });
+    else if (a === 'rm-cimg') { composeImg = null; paintComposeImg(); }
+    else if (a === 'send-compose') sendCompose();
+    else if (a === 'clear-sel') { selected.clear(); renderRecips(); }
+    else if (a === 'open-thread') openThread(t.dataset.tid);
+    else if (a === 'close-thread') closeThread();
+    else if (a === 'del-thread') delThread();
+    else if (a === 'r-img') pickFile(async f => { replyImg = await readImage(f, 800, 0.7, false); paintReplyImg(); });
+    else if (a === 'rm-rimg') { replyImg = null; paintReplyImg(); }
+    else if (a === 'send-reply') sendReply();
+    else if (a === 'del-msg') delMsg(t.dataset.id);
+    else if (a === 'trim-thread') trimThread();
+    else if (a === 'clean-all') cleanAll();
+    else if (a === 'snd-test') { const c = mwSoundCfg(); mwPlaySound(c.id, c.vol); }
+    else if (a === 'zoom') { const lb = $('mg-lightbox'); lb.innerHTML = `<img src="${esc(t.src)}" alt="">`; lb.hidden = false; }
+    else if (a === 'unzoom') $('mg-lightbox').hidden = true;
+  });
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t.dataset || !$('op-tab-msg') || !$('op-tab-msg').contains(t)) return;
+    if (t.dataset.a === 'vis-hide' || t.dataset.a === 'vis-see') { visToggle(t); return; }
+    if (t.id === 'mg-vis-who') { visWho = t.value; renderVis(); return; }
+    if (t.dataset.a === 'snd-on') { const c = mwSoundCfg(); c.on = t.checked; mwSoundSave(c); return; }
+    if (t.dataset.a === 'snd-sel') { const c = mwSoundCfg(); c.id = t.value; mwSoundSave(c); mwPlaySound(c.id, c.vol); return; }
+    if (t.dataset.a === 'snd-vol') { const c = mwSoundCfg(); c.vol = (+t.value) / 100; mwSoundSave(c); mwPlaySound(c.id, c.vol); return; }
+    if (t.dataset.a === 'sel') { t.checked ? selected.add(t.dataset.k) : selected.delete(t.dataset.k); renderRecips(); }
+    else if (t.dataset.a === 'sel-player') {
+      const d = dirChars();
+      Object.entries(d).filter(([, o]) => o.player === t.dataset.p).forEach(([k]) => { t.checked ? selected.add(k) : selected.delete(k); });
+      renderRecips();
+    } else if (t.name === 'mg-mode') setMode(t.value);
+  });
+  document.addEventListener('input', e => {
+    if (e.target.id === 'mg-c-nome') paintContactPrev();
+    if (e.target.id === 'mg-gname') paintGroupPrev();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.target.id === 'mg-reply-text' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); }
+  });
+  setMode('indiv');
+  renderSound();
+  renderAll();
+})();
+
 
 </script>
 

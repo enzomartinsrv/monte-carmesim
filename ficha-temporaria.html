@@ -362,6 +362,7 @@
   <div class="sm-divider"></div>
 
   <button class="sm-item" onclick="event.stopPropagation();window.togglePrefsPanel();window.toggleSideMenu(false);">⚙️ Preferências</button>
+  <button class="sm-item" onclick="window.toggleCalcPanel(true);window.toggleSideMenu(false);">📐 Cálculos</button>
   <button class="sm-item" id="hub-mode-toggle" onclick="window.toggleHubMode();window.toggleSideMenu(false);">👥 Hub do Grupo</button>
 
   <div class="sm-divider"></div>
@@ -400,7 +401,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, update, set, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, get, onValue, update, set, runTransaction, push, query, limitToLast, onChildAdded, onChildRemoved } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 const db = getDatabase(initializeApp({
   apiKey:"AIzaSyCSQXdyLvqC4zT2BkSwUKk-uostVn2BmA8",
@@ -794,6 +795,651 @@ function renderPartyPane(visible, tmp){
   });
   if (!count) list.innerHTML = '<div class="pp-empty">Nenhum outro personagem visível no momento — o mestre controla quem aparece aqui.</div>';
 }
+/* ── Sons 8/16-bit (WebAudio, sem arquivos) ── */
+const MW_SOUNDS = [
+  { id:'blip',  nome:'Blip 8-bit',      n:[[880,.06,'square'],[1320,.09,'square']] },
+  { id:'coin',  nome:'Moeda',           n:[[988,.06,'square'],[1319,.24,'square']] },
+  { id:'power', nome:'Power-up 16-bit', n:[[523,.07,'triangle'],[659,.07,'triangle'],[784,.07,'triangle'],[1047,.18,'triangle']] },
+  { id:'alert', nome:'Alerta retrô',    n:[[660,.08,'square'],[0,.04],[660,.08,'square'],[0,.04],[880,.12,'square']] },
+  { id:'laser', nome:'Laser pixel',     n:[[1800,.16,'sawtooth',300]] },
+  { id:'chime', nome:'Sino chiptune',   n:[[784,.1,'pulse'],[988,.1,'pulse'],[1175,.24,'pulse']] }
+];
+let _mwCtx = null, _mwPulse = null;
+function mwAudio(){
+  try { _mwCtx = _mwCtx || new (window.AudioContext || window.webkitAudioContext)(); if (_mwCtx.state === 'suspended') _mwCtx.resume(); return _mwCtx; }
+  catch (e) { return null; }
+}
+function mwPulseWave(c){
+  if (_mwPulse) return _mwPulse;
+  const N = 32, re = new Float32Array(N), im = new Float32Array(N), d = 0.25;
+  for (let n = 1; n < N; n++) im[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * d);
+  return (_mwPulse = c.createPeriodicWave(re, im));
+}
+function mwSoundCfg(){
+  let c = {}; try { c = JSON.parse(localStorage.getItem('mwSound') || '{}'); } catch (e) {}
+  return { on: c.on !== false, id: MW_SOUNDS.some(s => s.id === c.id) ? c.id : 'blip', vol: typeof c.vol === 'number' ? c.vol : 0.6 };
+}
+function mwSoundSave(c){ try { localStorage.setItem('mwSound', JSON.stringify(c)); } catch (e) {} }
+function mwPlaySound(id, vol){
+  const c = mwAudio(); if (!c) return;
+  const def = MW_SOUNDS.find(s => s.id === id) || MW_SOUNDS[0];
+  const master = c.createGain(); master.gain.value = Math.max(0, Math.min(1, vol)) * 0.22; master.connect(c.destination);
+  let t = c.currentTime + 0.02;
+  def.n.forEach(([f, d, type, f2]) => {
+    if (f > 0) {
+      const o = c.createOscillator(), g = c.createGain();
+      if (type === 'pulse') o.setPeriodicWave(mwPulseWave(c)); else o.type = type || 'square';
+      o.frequency.setValueAtTime(f, t);
+      if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1, t + 0.008);
+      g.gain.setValueAtTime(1, t + d * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.02);
+    }
+    t += d;
+  });
+}
+document.addEventListener('pointerdown', () => { mwAudio(); }, { once: true });   // libera o áudio no 1º toque
+
+/* ═════ MENSAGENS (aba estilo Messenger, canto esquerdo) ═════
+   Dados no Firebase:
+     msg/contacts/<id>        {nome, foto}              contatos criados pelo mestre
+     msg/groups/<tid>         {nome, foto}              grupos criados pelo mestre
+     msg/threads/<tid>/membros/<chave>: true
+     msg/inbox/<chave>/<tid>  {ts, de, prev, lido}      índice de conversas de cada personagem
+     msg/messages/<tid>/<id>  {de, t, img, ts}
+   Chaves de personagem: fx_<Jogador>_<slot> (fichas fixas) · tp_<slug> (temporários) · c_<id> (contatos) */
+function initMsgWidget(cfg){
+  const { db, fb, scope } = cfg;
+  const { ref, get, onValue, update, push, query, limitToLast, onChildAdded, onChildRemoved } = fb;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const san = s => String(s).replace(/[.#$\[\]\/\s~]/g, '_');
+  const dmId = (a, b) => 'dm_' + [a, b].sort().join('~');
+  const hhmm = ts => { const d = new Date(ts); return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0'); };
+  const ro = () => document.body.classList.contains('readonly-mode');
+
+  let dirChars = {}, dirContacts = {}, D = {}, groups = {}, inbox = {};
+  let myKey = cfg.getMyKey();
+  let open = false, view = 'list', picking = false, cur = null;
+  let msgUnsub = null, inboxUnsub = null, pendingImg = null, token = 0;
+  let oculto = {}, bloq = {}, prevTs = {}, soundReady = false;
+  // quem o mestre escondeu de quem (msg/oculto e msg/bloq)
+  const hiddenFor = k => k !== myKey && !!(oculto[k] || (bloq[myKey] || {})[k]);
+  const dmOther = tid => tid.startsWith('dm_') ? tid.slice(3).split('~').find(k => k !== myKey) : null;
+  const threadHidden = tid => { const o = dmOther(tid); return !!(o && hiddenFor(o)); };
+  const rebuild = () => { D = Object.assign({}, dirChars, dirContacts); };
+  const who = k => D[k] || { nome: 'Desconhecido', foto: '' };
+  const myName = () => (D[myKey] && D[myKey].nome) || (cfg.getMyName && cfg.getMyName()) || '—';
+  const av = (o, cls) => `<span class="mw-av ${cls || ''}">${o && o.foto && /^data:image\//.test(o.foto) ? `<img src="${esc(o.foto)}" alt="">` : esc(((o && o.nome) || '?').trim().charAt(0).toUpperCase())}</span>`;
+
+  /* ── estilo ── */
+  const st = document.createElement('style');
+  st.textContent = `
+  #mw-root{font-family:'Barlow Condensed',sans-serif;}
+  #mw-launcher{position:fixed;left:14px;bottom:14px;z-index:9990;display:flex;align-items:center;gap:8px;background:#1a1330;color:#ede8dc;border:1px solid #3a2f6a;border-left:3px solid #3e20dc;border-radius:8px 8px 0 0;padding:9px 14px;font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);}
+  #mw-launcher:hover{background:#241a4a;}
+  #mw-launcher.pulse{animation:mwPulse 1.6s infinite;}
+  @keyframes mwPulse{0%,100%{box-shadow:0 0 0 0 rgba(62,32,220,.6)}50%{box-shadow:0 0 0 7px rgba(62,32,220,0)}}
+  .mw-badge{background:#e53935;color:#fff;border-radius:10px;font-family:'Share Tech Mono',monospace;font-size:10px;padding:1px 6px;min-width:18px;text-align:center;}
+  .mw-badge[hidden]{display:none;}
+  #mw-panel{position:fixed;left:14px;bottom:14px;z-index:9991;width:340px;height:min(72vh,500px);background:#0e0a1c;color:#ede8dc;border:1px solid #3a2f6a;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.6);}
+  #mw-panel[hidden]{display:none;}
+  #mw-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;background:#1a1330;border-bottom:1px solid #29205a;flex-shrink:0;}
+  .mw-title{display:flex;flex-direction:column;min-width:0;}
+  .mw-title b{font-family:'Oswald',sans-serif;font-size:13px;letter-spacing:1px;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mw-title small{font-family:'Share Tech Mono',monospace;font-size:9px;color:#8a7bff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mw-hl{display:flex;align-items:center;gap:8px;min-width:0;}
+  .mw-hbtns{display:flex;gap:4px;flex-shrink:0;}
+  #mw-panel button{font-family:inherit;}
+  .mw-hbtns button,.mw-back{background:#241a4a;border:1px solid #3a2f6a;color:#ccc;border-radius:4px;width:28px;height:28px;cursor:pointer;font-size:14px;line-height:1;}
+  .mw-hbtns button:hover,.mw-back:hover{border-color:#3e20dc;color:#fff;}
+  #mw-body{flex:1;min-height:0;display:flex;flex-direction:column;}
+  #mw-list{flex:1;overflow-y:auto;}
+  .mw-row{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #1d1538;cursor:pointer;}
+  .mw-row:hover{background:#1a1330;}
+  .mw-rt{flex:1;min-width:0;}
+  .mw-rn{font-family:'Oswald',sans-serif;font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mw-rp{font-size:12px;color:#8f8aa8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .mw-row.unread .mw-rp{color:#fff;font-weight:700;}
+  .mw-dot{width:9px;height:9px;border-radius:50%;background:#3e20dc;flex-shrink:0;}
+  .mw-rtime{font-family:'Share Tech Mono',monospace;font-size:9px;color:#6f68a0;flex-shrink:0;}
+  .mw-av{width:34px;height:34px;border-radius:50%;background:#241a4a;border:1px solid #3a2f6a;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;font-family:'Oswald',sans-serif;font-size:14px;color:#8a7bff;flex-shrink:0;}
+  .mw-av img{width:100%;height:100%;object-fit:cover;}
+  .mw-av.sm{width:26px;height:26px;font-size:11px;}
+  .mw-sec{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#6f68a0;padding:10px 12px 4px;}
+  .mw-empty{font-family:'Share Tech Mono',monospace;font-size:10px;color:#8f8aa8;text-align:center;padding:26px 14px;line-height:1.6;}
+  #mw-thread{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;}
+  .mw-msg{max-width:82%;padding:6px 10px 4px;border-radius:12px;font-size:14px;line-height:1.3;word-break:break-word;}
+  .mw-msg.me{align-self:flex-end;background:#2a1fb8;border-bottom-right-radius:3px;}
+  .mw-msg.them{align-self:flex-start;background:#241a4a;border-bottom-left-radius:3px;}
+  .mw-sender{font-family:'Oswald',sans-serif;font-size:10px;letter-spacing:.5px;color:#a89cff;margin-bottom:1px;}
+  .mw-time{font-family:'Share Tech Mono',monospace;font-size:8px;color:rgba(255,255,255,.45);text-align:right;margin-top:1px;}
+  .mw-img{display:block;max-width:100%;max-height:220px;border-radius:8px;margin:2px 0 3px;cursor:zoom-in;}
+  #mw-comp{border-top:1px solid #29205a;background:#1a1330;padding:7px;flex-shrink:0;}
+  #mw-prev{display:flex;align-items:center;gap:8px;padding:0 2px 6px;}
+  #mw-prev[hidden]{display:none;}
+  #mw-prev img{height:46px;border-radius:5px;}
+  #mw-prev button{background:none;border:none;color:#e57373;cursor:pointer;font-size:14px;}
+  .mw-crow{display:flex;align-items:flex-end;gap:6px;}
+  .mw-crow button{background:#241a4a;border:1px solid #3a2f6a;color:#ddd;border-radius:6px;width:34px;height:34px;cursor:pointer;font-size:15px;flex-shrink:0;}
+  .mw-crow button:hover{border-color:#3e20dc;}
+  .mw-crow .mw-send{background:#2a1fb8;border-color:#3e20dc;color:#fff;}
+  #mw-in{flex:1;resize:none;max-height:90px;min-height:34px;background:#0e0a1c;color:#ede8dc;border:1px solid #3a2f6a;border-radius:6px;padding:7px 9px;font-family:'Barlow Condensed',sans-serif;font-size:14px;outline:none;line-height:1.25;}
+  #mw-in:focus{border-color:#3e20dc;}
+  .mw-ro{font-family:'Share Tech Mono',monospace;font-size:10px;color:#8f8aa8;text-align:center;padding:8px;}
+  #mw-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:10001;display:flex;align-items:center;justify-content:center;cursor:zoom-out;}
+  #mw-lightbox[hidden]{display:none;}
+  #mw-lightbox img{max-width:94vw;max-height:92vh;border-radius:6px;}
+  .mw-set{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:14px;cursor:pointer;}
+  .mw-radio{width:14px;height:14px;border-radius:50%;border:2px solid #3a2f6a;flex-shrink:0;}
+  .mw-radio.on{border-color:#3e20dc;background:radial-gradient(#8a7bff 40%,transparent 45%);}
+  .mw-play,.mw-testbtn{background:#241a4a;border:1px solid #3a2f6a;color:#ddd;border-radius:5px;cursor:pointer;padding:4px 10px;font-size:12px;}
+  .mw-testbtn{width:100%;padding:9px;font-family:'Oswald',sans-serif;letter-spacing:1px;background:#2a1fb8;border-color:#3e20dc;color:#fff;}
+  .mw-play:hover,.mw-testbtn:hover{border-color:#8a7bff;}
+  @media (max-width:720px){
+    #mw-panel{left:0;right:0;bottom:0;top:28px;width:auto;height:auto;border-radius:10px 10px 0 0;}
+    #mw-launcher{left:8px;bottom:8px;padding:8px 11px;}
+    body:has(#mobile-hub-tabs.show) #mw-launcher{bottom:56px;}
+  }
+  @media print{#mw-root{display:none !important;}}`;
+  document.head.appendChild(st);
+
+  /* ── DOM ── */
+  const root = document.createElement('div');
+  root.id = 'mw-root';
+  root.innerHTML = `
+    <button id="mw-launcher" type="button" data-a="toggle">💬 Mensagens <span class="mw-badge" id="mw-badge" hidden>0</span></button>
+    <div id="mw-panel" hidden><div id="mw-head"></div><div id="mw-body"></div></div>
+    <div id="mw-lightbox" hidden data-a="unzoom"></div>`;
+  document.body.appendChild(root);
+  const $ = id => document.getElementById(id);
+
+  /* ── dados ── */
+  function subDirectory(){
+    if (scope === 'fixo') {
+      onValue(ref(db, 'players'), snap => {
+        const players = snap.val() || {};
+        dirChars = {};
+        Object.entries(players).forEach(([pn, p]) => {
+          for (let slot = 1; slot <= 4; slot++) {
+            const suf = slot === 1 ? '' : String(slot);
+            const nome = String(((p['ficha' + suf] || {}).inputs || {}).id_nome || '').trim();
+            if (!nome) continue;
+            dirChars['fx_' + san(pn) + '_' + slot] = { nome, foto: p['avatar' + suf] || '', player: pn, slot };
+          }
+        });
+        rebuild(); render();
+      });
+    } else {
+      onValue(ref(db, 'temporarios'), snap => {
+        const tmp = snap.val() || {};
+        dirChars = {};
+        Object.entries(tmp).forEach(([k, t]) => {
+          const nome = String(((t || {}).campos || {}).nome || k).trim();
+          dirChars['tp_' + k] = { nome, foto: (t && (t.thumb || t.foto)) || '', tmp: k };
+        });
+        rebuild(); render();
+      });
+    }
+    onValue(ref(db, 'msg/contacts'), snap => {
+      const c = snap.val() || {};
+      dirContacts = {};
+      Object.entries(c).forEach(([id, v]) => { dirContacts['c_' + id] = { nome: (v && v.nome) || 'Contato', foto: (v && v.foto) || '', contato: true }; });
+      rebuild(); render();
+    });
+    onValue(ref(db, 'msg/groups'), snap => { groups = snap.val() || {}; render(); });
+    onValue(ref(db, 'msg/oculto'), snap => { oculto = snap.val() || {}; updateBadge(); render(); });
+    onValue(ref(db, 'msg/bloq'),   snap => { bloq = snap.val() || {};   updateBadge(); render(); });
+  }
+  function subInbox(){
+    if (inboxUnsub) inboxUnsub();
+    inbox = {}; prevTs = {}; soundReady = false;
+    inboxUnsub = onValue(ref(db, 'msg/inbox/' + myKey), snap => {
+      inbox = snap.val() || {};
+      const fresh = Object.entries(inbox).filter(([tid, v]) => v && v.ts && v.de !== myKey && v.ts > (prevTs[tid] || 0) && !threadHidden(tid));
+      if (soundReady && fresh.length) { const c = mwSoundCfg(); if (c.on) mwPlaySound(c.id, c.vol); }
+      prevTs = {}; Object.entries(inbox).forEach(([tid, v]) => { prevTs[tid] = (v && v.ts) || 0; });
+      soundReady = true;
+      updateBadge();
+      if (open && view === 'list') renderList();
+      if (open && view === 'chat') maybeMarkRead();
+    });
+  }
+  const unreadRows = () => Object.entries(inbox).filter(([tid, v]) => v && v.ts && v.ts > (v.lido || 0) && v.de !== myKey && !threadHidden(tid));
+  function updateBadge(){
+    const n = unreadRows().length, b = $('mw-badge'), l = $('mw-launcher');
+    if (!b) return;
+    b.hidden = !n; b.textContent = n;
+    l.classList.toggle('pulse', n > 0 && !open);
+  }
+  function maybeMarkRead(){
+    if (!open || view !== 'chat' || !cur) return;
+    const i = inbox[cur.tid];
+    if (i && (i.ts || 0) > (i.lido || 0)) update(ref(db, 'msg/inbox/' + myKey + '/' + cur.tid), { lido: Date.now() }).catch(() => {});
+  }
+
+  /* ── telas ── */
+  function threadTitle(tid){
+    if (tid.startsWith('g_')) { const g = groups[tid] || {}; return { nome: g.nome || 'Grupo', foto: g.foto || '', group: true }; }
+    const parts = tid.slice(3).split('~');
+    const other = parts.find(k => k !== myKey) || parts[0];
+    return who(other);
+  }
+  function render(){
+    if (!open) return;
+    if (view === 'chat') { refreshChatHead(); refreshSenders(); }
+    else if (view === 'settings') renderSettings();
+    else renderList();
+  }
+  function refreshSenders(){ document.querySelectorAll('#mw-thread .mw-sender[data-de]').forEach(e => { e.textContent = who(e.dataset.de).nome; }); }
+  function renderList(){
+    $('mw-head').innerHTML = `<div class="mw-title"><b>Mensagens</b><small>como ${esc(myName())}</small></div>
+      <div class="mw-hbtns"><button data-a="new" title="Nova conversa">＋</button><button data-a="settings" title="Ajustes de som">⚙</button><button data-a="close" title="Fechar">✕</button></div>`;
+    let h = '';
+    if (picking) {
+      const list = Object.entries(dirChars).filter(([k, o]) => k !== myKey && !hiddenFor(k) && !(scope === 'fixo' && o.player === (cfg.selfPlayer || '\u0000')))
+        .sort((a, b) => a[1].nome.localeCompare(b[1].nome));
+      h += `<div class="mw-sec">Nova conversa com…</div>`;
+      h += list.length ? list.map(([k, o]) => `<div class="mw-row" data-a="dm" data-k="${esc(k)}">${av(o)}<div class="mw-rt"><div class="mw-rn">${esc(o.nome)}</div>${o.player ? `<div class="mw-rp">${esc(o.player)}</div>` : ''}</div></div>`).join('')
+        : `<div class="mw-empty">Ninguém disponível ainda.</div>`;
+      h += `<div class="mw-row" data-a="cancelpick" style="justify-content:center;color:#8a7bff;">← Voltar às conversas</div>`;
+    } else {
+      const rows = Object.entries(inbox).filter(([tid, v]) => v && v.ts && !threadHidden(tid)).sort((a, b) => b[1].ts - a[1].ts);
+      h += rows.length ? rows.map(([tid, v]) => {
+        const t = threadTitle(tid), un = v.ts > (v.lido || 0) && v.de !== myKey;
+        const by = tid.startsWith('g_') && v.de ? who(v.de).nome.split(' ')[0] + ': ' : (v.de === myKey ? 'Você: ' : '');
+        return `<div class="mw-row ${un ? 'unread' : ''}" data-a="open" data-tid="${esc(tid)}">${av(t)}<div class="mw-rt"><div class="mw-rn">${esc(t.nome)}</div><div class="mw-rp">${esc(by + (v.prev || ''))}</div></div><div class="mw-rtime">${hhmm(v.ts)}</div>${un ? '<span class="mw-dot"></span>' : ''}</div>`;
+      }).join('') : `<div class="mw-empty">Nenhuma conversa ainda.<br>Toque em ＋ para falar com alguém.</div>`;
+    }
+    $('mw-body').innerHTML = `<div id="mw-list">${h}</div>`;
+  }
+  function renderSettings(){
+    const c = mwSoundCfg();
+    $('mw-head').innerHTML = `<div class="mw-hl"><button class="mw-back" data-a="snd-back" title="Voltar">←</button><div class="mw-title"><b>Ajustes</b><small>som das mensagens</small></div></div><div class="mw-hbtns"><button data-a="close" title="Fechar">✕</button></div>`;
+    $('mw-body').innerHTML = `<div id="mw-list" style="padding:6px 0 12px;">
+      <label class="mw-set"><input type="checkbox" data-a="snd-on" ${c.on ? 'checked' : ''}> Tocar som quando chegar mensagem</label>
+      <div class="mw-sec">Volume</div>
+      <div style="padding:0 14px 6px;"><input type="range" min="0" max="100" value="${Math.round(c.vol * 100)}" data-a="snd-vol" style="width:100%;accent-color:#3e20dc;"></div>
+      <div class="mw-sec">Escolha o som</div>
+      ${MW_SOUNDS.map(s => `<div class="mw-row" data-a="snd-pick" data-id="${s.id}"><span class="mw-radio ${s.id === c.id ? 'on' : ''}"></span><div class="mw-rt"><div class="mw-rn">${esc(s.nome)}</div></div><button class="mw-play" data-a="snd-test" data-id="${s.id}" title="Ouvir">▶</button></div>`).join('')}
+      <div style="padding:12px 14px 0;"><button class="mw-testbtn" data-a="snd-test-cur">▶ Testar som escolhido</button></div></div>`;
+  }
+  function chatHeadHtml(){
+    const t = threadTitle(cur.tid);
+    return `<div class="mw-hl"><button class="mw-back" data-a="back" title="Voltar">←</button>${av(t, 'sm')}<div class="mw-title"><b>${esc(t.nome)}</b>${t.group ? '<small>grupo</small>' : ''}</div></div>
+      <div class="mw-hbtns"><button data-a="close" title="Fechar">✕</button></div>`;
+  }
+  function refreshChatHead(){ if (cur && $('mw-head')) $('mw-head').innerHTML = chatHeadHtml(); }
+  function renderChatShell(){
+    $('mw-head').innerHTML = chatHeadHtml();
+    $('mw-body').innerHTML = `<div id="mw-thread"></div>` + (ro()
+      ? `<div id="mw-comp"><div class="mw-ro">🔒 Somente leitura — entre na sua conta para enviar mensagens.</div></div>`
+      : `<div id="mw-comp"><div id="mw-prev" hidden></div>
+          <div class="mw-crow"><button data-a="pick" title="Enviar foto" type="button">📷</button>
+          <textarea id="mw-in" rows="1" placeholder="Mensagem…"></textarea>
+          <button class="mw-send" data-a="send" title="Enviar" type="button">➤</button></div>
+          <input type="file" id="mw-file" accept="image/*" hidden></div>`);
+    const inp = $('mw-in');
+    if (inp) {
+      inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(90, inp.scrollHeight) + 'px'; });
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send(); } });
+      $('mw-file').addEventListener('change', async e => {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        try { pendingImg = await resizeImage(f, 800, 0.7); showPrev(); } catch (err) { alert('Não consegui ler essa imagem.'); }
+      });
+      inp.focus();
+    }
+  }
+  function showPrev(){
+    const p = $('mw-prev'); if (!p) return;
+    p.hidden = !pendingImg;
+    p.innerHTML = pendingImg ? `<img src="${esc(pendingImg)}" alt=""><button data-a="rmimg" title="Remover foto">✕</button>` : '';
+  }
+  function appendMsg(m, id){
+    const box = $('mw-thread'); if (!box || !m) return;
+    const mine = m.de === myKey, s = who(m.de), grp = cur.tid.startsWith('g_');
+    const el = document.createElement('div');
+    el.className = 'mw-msg ' + (mine ? 'me' : 'them');
+    if (id) el.dataset.id = id;
+    el.innerHTML = (!mine && grp ? `<div class="mw-sender" data-de="${esc(m.de)}">${esc(s.nome)}</div>` : '')
+      + (m.img ? `<img class="mw-img" data-a="zoom" src="${esc(m.img)}" alt="">` : '')
+      + (m.t ? `<div class="mw-txt">${esc(m.t).replace(/\n/g, '<br>')}</div>` : '')
+      + `<div class="mw-time">${hhmm(m.ts || Date.now())}</div>`;
+    const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.appendChild(el);
+    if (atBottom || mine) {
+      box.scrollTop = box.scrollHeight;
+      const im = el.querySelector('img'); if (im) im.addEventListener('load', () => { box.scrollTop = box.scrollHeight; });
+    }
+  }
+
+  /* ── ações ── */
+  function closeChat(){
+    token++; if (msgUnsub) { msgUnsub(); msgUnsub = null; }
+    cur = null; view = 'list'; pendingImg = null;
+  }
+  async function openChat(tid, members){
+    const my = ++token;
+    if (msgUnsub) { msgUnsub(); msgUnsub = null; }
+    cur = { tid, members: members || null }; view = 'chat'; picking = false; pendingImg = null;
+    renderChatShell();
+    if (!cur.members) {
+      if (tid.startsWith('dm_')) cur.members = tid.slice(3).split('~');
+      else { try { cur.members = Object.keys((await get(ref(db, 'msg/threads/' + tid + '/membros'))).val() || {}); } catch (e) { cur.members = [myKey]; } }
+    }
+    if (my !== token) return;
+    const q = query(ref(db, 'msg/messages/' + tid), limitToLast(100));
+    const u1 = onChildAdded(q, snap => { if (my !== token) return; appendMsg(snap.val(), snap.key); maybeMarkRead(); });
+    const u2 = onChildRemoved(q, snap => { if (my !== token) return; const el = document.querySelector('#mw-thread [data-id="' + snap.key + '"]'); if (el) el.remove(); });
+    msgUnsub = () => { u1(); u2(); };
+    maybeMarkRead();
+  }
+  async function send(){
+    if (ro() || !cur || !cur.members) return;
+    const inp = $('mw-in'); if (!inp) return;
+    const texto = inp.value.trim();
+    if (!texto && !pendingImg) return;
+    const tid = cur.tid, members = Array.from(new Set([...cur.members, myKey]));
+    const ts = Date.now(), id = push(ref(db, 'msg/messages/' + tid)).key, img = pendingImg;
+    const prev = texto ? texto.slice(0, 70) : '📷 Foto';
+    const u = {};
+    u['messages/' + tid + '/' + id] = Object.assign({ de: myKey, ts }, texto ? { t: texto } : {}, img ? { img } : {});
+    members.forEach(m => {
+      u['threads/' + tid + '/membros/' + m] = true;
+      u['inbox/' + m + '/' + tid + '/ts'] = ts;
+      u['inbox/' + m + '/' + tid + '/de'] = myKey;
+      u['inbox/' + m + '/' + tid + '/prev'] = prev;
+    });
+    u['inbox/' + myKey + '/' + tid + '/lido'] = ts;
+    inp.value = ''; inp.style.height = 'auto'; pendingImg = null; showPrev();
+    try { await update(ref(db, 'msg'), u); }
+    catch (e) { alert('Não consegui enviar a mensagem. Verifique sua conexão.'); inp.value = texto; pendingImg = img; showPrev(); }
+  }
+  // reduz até caber em ~110 KB (texto base64) para não pesar no Firebase
+  const MAX_IMG_CHARS = 110000;
+  function resizeImage(file, max, q){
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onerror = rej;
+      r.onload = () => {
+        const im = new Image();
+        im.onerror = rej;
+        im.onload = () => {
+          const tries = [[max, q], [Math.round(max * 0.8), q * 0.85], [Math.round(max * 0.65), q * 0.7], [Math.round(max * 0.5), q * 0.55], [Math.round(max * 0.4), 0.45]];
+          let out = '';
+          for (const [mx, qq] of tries) {
+            const k = Math.min(1, mx / Math.max(im.width, im.height));
+            const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+            c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+            out = c.toDataURL('image/webp', qq);
+            if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', qq);
+            if (out.length <= MAX_IMG_CHARS) break;
+          }
+          res(out);
+        };
+        im.src = r.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function setOpen(v){
+    open = v;
+    $('mw-panel').hidden = !v; $('mw-launcher').hidden = v;
+    if (v) { render(); if (view === 'chat') maybeMarkRead(); }
+    updateBadge();
+  }
+
+  root.addEventListener('click', e => {
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    const a = t.dataset.a;
+    if (a === 'toggle') setOpen(true);
+    else if (a === 'close') setOpen(false);
+    else if (a === 'new') { picking = true; renderList(); }
+    else if (a === 'settings') { if (view === 'chat') closeChat(); view = 'settings'; picking = false; renderSettings(); }
+    else if (a === 'snd-back') { view = 'list'; renderList(); }
+    else if (a === 'snd-pick') { const c = mwSoundCfg(); c.id = t.dataset.id; mwSoundSave(c); mwPlaySound(c.id, c.vol); renderSettings(); }
+    else if (a === 'snd-test') { e.stopPropagation(); const c = mwSoundCfg(); mwPlaySound(t.dataset.id, c.vol); }
+    else if (a === 'snd-test-cur') { const c = mwSoundCfg(); mwPlaySound(c.id, c.vol); }
+    else if (a === 'cancelpick') { picking = false; renderList(); }
+    else if (a === 'dm') { const k = t.dataset.k; openChat(dmId(myKey, k), [myKey, k]); }
+    else if (a === 'open') openChat(t.dataset.tid, null);
+    else if (a === 'back') { closeChat(); renderList(); }
+    else if (a === 'send') send();
+    else if (a === 'pick') { const f = $('mw-file'); if (f) f.click(); }
+    else if (a === 'rmimg') { pendingImg = null; showPrev(); }
+    else if (a === 'zoom') { const lb = $('mw-lightbox'); lb.innerHTML = `<img src="${esc(t.src)}" alt="">`; lb.hidden = false; }
+    else if (a === 'unzoom') { $('mw-lightbox').hidden = true; }
+  });
+
+  root.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.a === 'snd-on') { const c = mwSoundCfg(); c.on = t.checked; mwSoundSave(c); if (c.on) mwPlaySound(c.id, c.vol); }
+  });
+  root.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.a === 'snd-vol') { const c = mwSoundCfg(); c.vol = (+t.value) / 100; mwSoundSave(c); }
+  });
+  root.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset && t.dataset.a === 'snd-vol') { const c = mwSoundCfg(); mwPlaySound(c.id, c.vol); }
+  });
+
+  window.msgIdentityChanged = function(){
+    const k = cfg.getMyKey();
+    if (k === myKey) return;
+    myKey = k; closeChat(); picking = false; subInbox(); updateBadge(); render();
+  };
+
+  rebuild(); subDirectory(); subInbox();
+}
+
+
+initMsgWidget({
+  db, scope: 'temp',
+  fb: { ref, get, onValue, update, push, query, limitToLast, onChildAdded, onChildRemoved },
+  getMyKey: () => 'tp_' + slug,
+  getMyName: () => (L.campos.nome || slug)
+});
+/* ═════ CÁLCULOS AUTOMÁTICOS (DT de rituais, custo paranormal, bloqueio, carga) ═════
+   Lê NEX/atributos/perícias da ficha aberta e calcula sozinho. */
+function initCalcPanel(cfg){
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const n = v => { const x = parseInt(v); return isNaN(x) ? 0 : x; };
+  const sg = x => (x >= 0 ? '+' : '−') + Math.abs(x);
+  const $ = id => document.getElementById(id);
+  const storeKey = () => 'calcPrefs_' + cfg.key();
+  const defaults = { custo: 1, tipo: 'normal', dtExtra: 0, casca: false, dano: 0, usados: 0 };
+  const load = () => { try { return Object.assign({}, defaults, JSON.parse(localStorage.getItem(storeKey()) || '{}')); } catch (e) { return Object.assign({}, defaults); } };
+  let P = load(), open = false, timer = null;
+  const save = () => { try { localStorage.setItem(storeKey(), JSON.stringify(P)); } catch (e) {} };
+
+  const st = document.createElement('style');
+  st.textContent = `
+  #calc-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(94vw,460px);max-height:88vh;overflow-y:auto;background:#fff;color:#1a0a00;border-left:4px solid #1f10ad;border-radius:4px;box-shadow:0 12px 50px rgba(0,0,0,.55);z-index:10000;font-family:'Barlow Condensed',sans-serif;}
+  #calc-panel[hidden]{display:none;}
+  .cp-head{position:sticky;top:0;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #ddd;z-index:1;}
+  .cp-head b{font-family:'Oswald',sans-serif;font-size:15px;letter-spacing:1.5px;color:#1f10ad;text-transform:uppercase;}
+  .cp-x{background:none;border:none;font-size:20px;cursor:pointer;color:#555;}
+  .cp-sec{padding:12px 16px;border-bottom:1px solid #eee;}
+  .cp-sec h4{font-family:'Oswald',sans-serif;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#1f10ad;margin:0 0 8px;}
+  .cp-big{font-family:'Oswald',sans-serif;font-size:26px;font-weight:700;color:#1a0a00;line-height:1;}
+  .cp-f{font-family:'Share Tech Mono',monospace;font-size:11px;color:#6b5f55;margin-top:3px;}
+  .cp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0;font-size:14px;}
+  .cp-row label{display:flex;align-items:center;gap:5px;white-space:nowrap;}
+  .cp-in{width:64px;padding:3px 6px;border:1px solid #bdb0a0;border-radius:3px;font-family:'Share Tech Mono',monospace;font-size:13px;}
+  .cp-sel{padding:3px 6px;border:1px solid #bdb0a0;border-radius:3px;font-family:inherit;font-size:14px;}
+  .cp-tbl{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:6px;}
+  .cp-tbl td{padding:4px 6px;border-bottom:1px solid #eee;vertical-align:top;}
+  .cp-tbl td:first-child{font-family:'Share Tech Mono',monospace;font-size:11.5px;color:#444;white-space:nowrap;width:42%;}
+  .cp-ok{color:#1b7a3a;font-weight:700;} .cp-no{color:#a6231e;font-weight:700;} .cp-warn{color:#b26a00;font-weight:700;}
+  .cp-note{font-size:12px;color:#6b5f55;margin-top:6px;line-height:1.35;}
+  .cp-btn{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:1px;padding:5px 10px;border:1px solid #1f10ad;background:#fff;color:#1f10ad;border-radius:3px;cursor:pointer;}
+  .cp-btn:hover{background:#1f10ad;color:#fff;}
+  @media print{#calc-panel{display:none !important;}}`;
+  document.head.appendChild(st);
+
+  let panel = null;   // criado só na 1ª abertura (não interfere na numeração dos campos da ficha)
+  function build(){
+  panel = document.createElement('div');
+  panel.id = 'calc-panel'; panel.hidden = true;
+  panel.innerHTML = `
+    <div class="cp-head"><b>📐 Cálculos automáticos</b><button class="cp-x" data-a="close" title="Fechar">✕</button></div>
+
+    <div class="cp-sec"><h4>DT dos seus rituais</h4>
+      <div class="cp-big" data-o="dt">—</div>
+      <div class="cp-f" data-o="dtf"></div>
+      <div class="cp-row"><label>Bônus extra na DT <input class="cp-in" type="number" data-p="dtExtra" value="0"></label>
+        <span class="cp-note" style="margin:0;">Ex.: +2 Especialista em Elemento, +5 Rituais Eficientes</span></div>
+      ${cfg.applyDT ? '<button class="cp-btn" data-a="apply-dt">Usar este valor no campo DT da ficha</button>' : ''}
+    </div>
+
+    <div class="cp-sec"><h4>Conjurar ritual — custo paranormal</h4>
+      <div class="cp-row">
+        <label>Custo em PE <input class="cp-in" type="number" min="0" data-p="custo" value="1"></label>
+        <select class="cp-sel" data-p="tipo">
+          <option value="normal">Ritual comum (elemento)</option>
+          <option value="medo1">Medo — Normal</option>
+          <option value="medo2">Medo — Discente</option>
+          <option value="medo3">Medo — Verdadeira</option>
+        </select>
+      </div>
+      <div data-o="ritual"></div>
+    </div>
+
+    <div class="cp-sec"><h4>Concentração na conjuração</h4>
+      <div class="cp-note" style="margin-top:0;">Se estiver agarrado, ferido ou em situação difícil, teste de Vontade. Falhou: o ritual não funciona e os PE são perdidos.</div>
+      <div data-o="conc"></div>
+    </div>
+
+    <div class="cp-sec"><h4>Reações: bloquear, esquivar, contra-atacar</h4>
+      <div data-o="reacoes"></div>
+      <div class="cp-row" style="margin-top:8px;"><label><input type="checkbox" data-p="casca"> Tenho Casca Grossa (Tropa de Choque): soma Vigor ao bloqueio</label></div>
+      <div class="cp-row"><label>Dano recebido <input class="cp-in" type="number" min="0" data-p="dano" value="0"></label> <b data-o="bloq"></b></div>
+    </div>
+
+    <div class="cp-sec"><h4>Inventário e carga</h4>
+      <div class="cp-big" data-o="carga">—</div>
+      <div class="cp-f" data-o="cargaf"></div>
+      <div class="cp-row"><label>Espaços usados <input class="cp-in" type="number" min="0" data-p="usados" value="0"></label> <b data-o="cargast"></b></div>
+      <table class="cp-tbl">
+        <tr><td>Item comum</td><td>1 espaço</td></tr><tr><td>Arma de duas mãos / proteção leve / item pesado</td><td>2 espaços</td></tr>
+        <tr><td>Proteção pesada / item muito pesado</td><td>5 espaços</td></tr><tr><td>Pessoa inconsciente</td><td>10 espaços</td></tr>
+      </table>
+      <div class="cp-note">Sobrecarregado: −5 na Defesa, −5 em perícias afetadas pela carga e −3 m de deslocamento. Itens minúsculos podem não ocupar espaço, a critério do mestre.</div>
+    </div>
+
+    <div class="cp-sec" style="border-bottom:none;"><h4>Resumo rápido da sessão</h4>
+      <table class="cp-tbl" data-o="resumo"></table>
+    </div>`;
+  document.body.appendChild(panel);
+  panel.addEventListener('click', e => {
+    const t = e.target.closest('[data-a]'); if (!t) return;
+    if (t.dataset.a === 'close') window.toggleCalcPanel(false);
+    if (t.dataset.a === 'apply-dt' && cfg.applyDT) { let S; try { S = cfg.getState(); } catch (er) { return; } cfg.applyDT(10 + Math.round(S.nex / 5) + S.pre + n(P.dtExtra)); }
+  });
+  const onInput = e => {
+    const k = e.target.dataset && e.target.dataset.p; if (!k) return;
+    P[k] = e.target.type === 'checkbox' ? e.target.checked : (e.target.tagName === 'SELECT' ? e.target.value : e.target.value);
+    save(); update();
+  };
+  panel.addEventListener('input', onInput); panel.addEventListener('change', onInput);
+  }
+
+  function readPrefsToInputs(){
+    panel.querySelectorAll('[data-p]').forEach(el => {
+      const k = el.dataset.p;
+      if (el.type === 'checkbox') el.checked = !!P[k]; else el.value = P[k];
+    });
+  }
+  function update(){
+    let S; try { S = cfg.getState(); } catch (e) { return; }
+    const nexPart = Math.round(S.nex / 5);
+    const dt = 10 + nexPart + S.pre + n(P.dtExtra);
+    panel.querySelector('[data-o="dt"]').textContent = dt;
+    panel.querySelector('[data-o="dtf"]').textContent = `10 + NEX/5 (${nexPart}) + PRE (${S.pre})` + (n(P.dtExtra) ? ` ${sg(n(P.dtExtra))} extra` : '') + `  ·  NEX ${S.nex}%`;
+
+    const custo = Math.max(0, n(P.custo));
+    const out = panel.querySelector('[data-o="ritual"]');
+    if (P.tipo === 'normal') {
+      const DT = 15 + custo;
+      out.innerHTML = `<div class="cp-big" style="font-size:20px;">Ocultismo contra DT ${DT}</div><div class="cp-f">DT = 15 + custo em PE (${custo})</div>
+        <table class="cp-tbl"><tr><td>${DT} ou mais</td><td class="cp-ok">Sem consequência</td></tr>
+        <tr><td>${DT - 4} a ${DT - 1} (errou por 1 a 4)</td><td class="cp-warn">Perde ${custo} de Sanidade atual</td></tr>
+        <tr><td>${DT - 5} ou menos (errou por 5+)</td><td class="cp-no">Perde ${custo} de Sanidade permanentemente</td></tr></table>`;
+    } else {
+      const perm = { medo1: 1, medo2: 2, medo3: 3 }[P.tipo];
+      out.innerHTML = `<div class="cp-big" style="font-size:20px;">Sem teste de Ocultismo</div>
+        <table class="cp-tbl"><tr><td>Automático</td><td class="cp-no">Dano mental de ${custo} + perde ${perm} de SAN permanente</td></tr></table>
+        <div class="cp-note">Rituais de Medo: o custo é pago pela própria conjuração.</div>`;
+    }
+    panel.querySelector('[data-o="conc"]').innerHTML = `<table class="cp-tbl"><tr><td>Condição ruim</td><td>Vontade DT <b>${15 + custo}</b> <small>(15 + custo)</small></td></tr><tr><td>Condição terrível</td><td>Vontade DT <b>${20 + custo}</b> <small>(20 + custo)</small></td></tr></table>`;
+
+    const F = S.fort, R = S.refl, Lt = S.luta;
+    const rd = F.trained ? Math.max(0, F.bonus + (P.casca ? S.vig : 0)) : 0;
+    const yn = (ok, t) => ok ? `<span class="cp-ok">✓ ${t}</span>` : `<span class="cp-no">✗ sem treino</span>`;
+    panel.querySelector('[data-o="reacoes"]').innerHTML = `<table class="cp-tbl">
+      <tr><td>Bloquear</td><td>${yn(F.trained, `Fortitude ${sg(F.bonus)} → reduz ${rd} de dano${P.casca ? ' (inclui Vigor ' + S.vig + ')' : ''}`)}</td></tr>
+      <tr><td>Esquivar</td><td>${yn(R.trained, `Reflexos ${sg(R.bonus)} somado à Defesa`)}</td></tr>
+      <tr><td>Contra-atacar</td><td>${yn(Lt.trained, 'se o inimigo errar o corpo a corpo, ataque de volta')}</td></tr></table>`;
+    const dano = Math.max(0, n(P.dano));
+    panel.querySelector('[data-o="bloq"]').textContent = F.trained ? `→ recebe ${Math.max(0, dano - rd)} de dano` : '→ não pode bloquear';
+
+    const lim = S.forc <= 0 ? 2 : 5 * S.forc, mx = lim * 2, us = Math.max(0, n(P.usados));
+    panel.querySelector('[data-o="carga"]').textContent = `${lim} espaços`;
+    panel.querySelector('[data-o="cargaf"]').textContent = `5 × FOR (${S.forc})${S.forc <= 0 ? ' — FOR 0 vale 2' : ''}  ·  máximo sobrecarregado: ${mx}`;
+    const stEl = panel.querySelector('[data-o="cargast"]');
+    if (us <= lim) { stEl.className = 'cp-ok'; stEl.textContent = `→ normal (${lim - us} livre${lim - us === 1 ? '' : 's'})`; }
+    else if (us <= mx) { stEl.className = 'cp-warn'; stEl.textContent = '→ SOBRECARREGADO (−5 Defesa, −5 perícias, −3 m)'; }
+    else { stEl.className = 'cp-no'; stEl.textContent = `→ passa do máximo (${mx})`; }
+
+    panel.querySelector('[data-o="resumo"]').innerHTML = `
+      <tr><td>DT dos seus rituais</td><td><b>${dt}</b> = 10 + NEX/5 + PRE</td></tr>
+      <tr><td>Suportar ritual</td><td>Ocultismo contra DT 15 + custo em PE</td></tr>
+      <tr><td>Errou por 1 a 4</td><td>Perde o custo em PE como Sanidade atual</td></tr>
+      <tr><td>Errou por 5 ou mais</td><td>Perde o custo em PE como Sanidade permanente</td></tr>
+      <tr><td>Bloquear</td><td>${F.trained ? `Reação · RD ${rd}` : 'Precisa de Fortitude treinada'}</td></tr>
+      <tr><td>Terreno difícil</td><td>Custa o dobro do deslocamento</td></tr>
+      <tr><td>Limite de carga</td><td><b>${lim}</b> espaços (5 × FOR)</td></tr>
+      <tr><td>Sobrecarga</td><td>−5 Defesa, −5 perícias afetadas, −3 m</td></tr>
+      <tr><td>Máximo de carga</td><td><b>${mx}</b> (o dobro do limite)</td></tr>`;
+  }
+  function tick(){ if (open && panel) update(); }
+
+
+  window.toggleCalcPanel = function(force){
+    open = typeof force === 'boolean' ? force : !open;
+    if (open && !panel) build();
+    if (!panel) return;
+    panel.hidden = !open;
+    if (open) { P = load(); readPrefsToInputs(); update(); clearInterval(timer); timer = setInterval(tick, 1200); panel.scrollTop = 0; }
+    else clearInterval(timer);
+  };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) window.toggleCalcPanel(false); });
+  window.calcIdentityChanged = function(){ P = load(); if (open && panel) { readPrefsToInputs(); update(); } };
+
+  // preenchimento automático de DT (ex.: campo DT Rituais da ficha Monte Carmesim)
+  if (cfg.autoDT) {
+    setInterval(() => {
+      try { const S = cfg.getState(), p = load(); cfg.autoDT(10 + Math.round(S.nex / 5) + S.pre + n(p.dtExtra)); } catch (e) {}
+    }, 1500);
+  }
+}
+
+
+initCalcPanel({
+  key: () => 'tp_' + slug,
+  getState: () => {
+    const c = L.campos || {}, num = v => parseInt(v) || 0;
+    const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const skill = name => {
+      const p = (L.pericias || []).find(x => norm(x.n) === norm(name));
+      if (!p) return { trained: false, bonus: 0 };
+      const m = String(p.t || '').match(/\+\s*(\d+)/);
+      return { trained: true, bonus: m ? parseInt(m[1]) : 0 };
+    };
+    return { nex: parseInt(String(c.nex || '').replace(/[^\d]/g, '')) || 0, pre: num(c.a_pre), forc: num(c.a_for), vig: num(c.a_vig), fort: skill('Fortitude'), refl: skill('Reflexos'), luta: skill('Luta') };
+  },
+  applyDT: dt => { const el = document.querySelector('[data-k="dt"]'); if (el) el.value = String(dt); setCampo('dt', String(dt), true); }
+});
 </script>
 </body>
 </html>
