@@ -505,6 +505,17 @@
     div:has(> #classeSelect){flex-wrap:wrap !important;row-gap:6px;}
     #origemSelect,#classeSelect{max-width:62vw;}
   }
+  /* ── Perícias: destaque de quem tem treino (+5) ── */
+  .pericias-table tr.skill-row.trained td { background: rgba(62,32,220,.13); }
+  .pericias-table tr.skill-row.trained td.skill-name { font-weight: 700; box-shadow: inset 3px 0 0 #3e20dc; padding-left: 5px; }
+  .pericias-table tr.skill-row.trained td.skill-name::after { content: ' ★'; color: #7b6bff; font-size: 7px; }
+  .pericias-table tr.skill-row.trained .trei-input { font-weight: 700; color: #5a45ff !important; }
+  .pericias-table tr.skill-row:not(.trained) td.skill-name { opacity: .55; font-weight: 500; }
+  .pericias-table tr.skill-row:not(.trained) .trei-input { opacity: .35; }
+  .pericias-table.only-trained tr.skill-row:not(.trained) { display: none; }
+  .per-filter { font-family:'Share Tech Mono',monospace; font-size:8px; letter-spacing:.5px; text-transform:none; padding:2px 8px; border:1px solid #3e20dc; border-radius:10px; background:transparent; color:#5a45ff; cursor:pointer; }
+  .per-filter.on { background:#3e20dc; color:#fff; }
+  @media print { .per-filter { display:none; } }
   /* ── Linhas extras de Habilidades & Rituais ── */
   .abilities-item { position: relative; align-items: start; }
   .hab-ta {
@@ -2529,11 +2540,11 @@ function initCalcPanel(cfg){
 
     const F = S.fort, R = S.refl, Lt = S.luta;
     const rd = F.trained ? Math.max(0, F.bonus + (P.casca ? S.vig : 0)) : 0;
-    const yn = (ok, t) => ok ? `<span class="cp-ok">✓ ${t}</span>` : `<span class="cp-no">✗ sem treino</span>`;
+    const yn = (ok, t, need) => ok ? `<span class="cp-ok">✓ ${t}</span>` : `<span class="cp-no">✗ precisa de +5 em ${need}</span>`;
     panel.querySelector('[data-o="reacoes"]').innerHTML = `<table class="cp-tbl">
-      <tr><td>Bloquear</td><td>${yn(F.trained, `Fortitude ${sg(F.bonus)} → reduz ${rd} de dano${P.casca ? ' (inclui Vigor ' + S.vig + ')' : ''}`)}</td></tr>
-      <tr><td>Esquivar</td><td>${yn(R.trained, `Reflexos ${sg(R.bonus)} somado à Defesa`)}</td></tr>
-      <tr><td>Contra-atacar</td><td>${yn(Lt.trained, 'se o inimigo errar o corpo a corpo, ataque de volta')}</td></tr></table>`;
+      <tr><td>Bloquear</td><td>${yn(F.trained, `Fortitude ${sg(F.bonus)} → reduz ${rd} de dano${P.casca ? ' (inclui Vigor ' + S.vig + ')' : ''}`, 'Fortitude')}</td></tr>
+      <tr><td>Esquivar</td><td>${yn(R.trained, `Reflexos ${sg(R.bonus)} somado à Defesa`, 'Reflexos')}</td></tr>
+      <tr><td>Contra-atacar</td><td>${yn(Lt.trained, 'se o inimigo errar o corpo a corpo, ataque de volta', 'Luta')}</td></tr></table>`;
     const dano = Math.max(0, n(P.dano));
     panel.querySelector('[data-o="bloq"]').textContent = F.trained ? `→ recebe ${Math.max(0, dano - rd)} de dano` : '→ não pode bloquear';
 
@@ -2550,7 +2561,7 @@ function initCalcPanel(cfg){
       <tr><td>Suportar ritual</td><td>Ocultismo contra DT 15 + custo em PE</td></tr>
       <tr><td>Errou por 1 a 4</td><td>Perde o custo em PE como Sanidade atual</td></tr>
       <tr><td>Errou por 5 ou mais</td><td>Perde o custo em PE como Sanidade máxima</td></tr>
-      <tr><td>Bloquear</td><td>${F.trained ? `Reação · RD ${rd}` : 'Precisa de Fortitude treinada'}</td></tr>
+      <tr><td>Bloquear</td><td>${F.trained ? `Reação · RD ${rd}` : 'Precisa de +5 em Fortitude'}</td></tr>
       <tr><td>Terreno difícil</td><td>Custa o dobro do deslocamento</td></tr>
       <tr><td>Limite de carga</td><td><b>${lim}</b> espaços (5 × FOR)</td></tr>
       <tr><td>Sobrecarga</td><td>−5 Defesa, −5 perícias afetadas, −3 m</td></tr>
@@ -2606,13 +2617,17 @@ function initCalcPanel(cfg){
       const lim = S.forc <= 0 ? 2 : 5 * S.forc;
       const rd = S.fort.trained ? Math.max(0, S.fort.bonus + (P.casca ? S.vig : 0)) : 0;
       set('cg_ritual', '16');
-      set('cg_bloq', S.fort.trained ? '−' + rd : 'sem treino');
+      set('cg_bloq', S.fort.trained ? '−' + rd : 'precisa +5');
       set('cg_carga', lim + ' espaços');
       set('cg_sobre', 'até ' + lim * 2);
-      // preenche "Carga Máx." na seção Inventário se estiver vazia (só depois da ficha carregada)
-      const ready = (document.getElementById('def_base') || {}).textContent !== '—';
-      const f = document.querySelector('[data-save="carga_max"]');
-      if (ready && f && !f.value && document.activeElement !== f) f.value = String(lim);
+      // Capacidade (Inventário): Carga Máx. = 5×FOR e Limite Itens = até o dobro (sobrecarregado) — calculados sozinhos
+      {
+        [['carga_max', lim + ' Itens', '5 × Força'], ['limite_itens', (lim * 2) + ' Itens', 'até o dobro da carga (sobrecarregado)']].forEach(([k, v, tip]) => {
+          const f = document.querySelector('[data-save="' + k + '"]'); if (!f) return;
+          f.readOnly = true; f.title = 'Calculado: ' + tip;
+          if (f.value !== v && document.activeElement !== f) f.value = v;
+        });
+      }
     },
     autoDT: dt => {
       if ((document.getElementById('classeSelect') || {}).value !== 'ocultista') return;
@@ -2624,6 +2639,25 @@ function initCalcPanel(cfg){
       }
     }
   });
+
+/* ═════ Perícias: marca as treinadas (+5) e filtro "só treinadas" ═════ */
+(function perTrained(){
+  const KEY = 'perFilterTrained';
+  const rows = () => Array.from(document.querySelectorAll('.pericias-table tr')).filter(r => r.querySelector('.skill-name'));
+  function mark(){
+    let n = 0;
+    rows().forEach(r => {
+      const i = r.querySelector('.trei-input'), v = parseInt(String((i && i.value) || '').replace(/[^\d-]/g, '')) || 0;
+      r.classList.add('skill-row'); r.classList.toggle('trained', v > 0); if (v > 0) n++;
+    });
+    const on = localStorage.getItem(KEY) === '1', t = document.querySelector('.pericias-table'), b = document.getElementById('per-filter');
+    if (t) t.classList.toggle('only-trained', on);
+    if (b) { b.classList.toggle('on', on); b.textContent = (on ? '☑' : '☐') + ' só treinadas (' + n + ')'; }
+  }
+  window.togglePerFilter = () => { localStorage.setItem(KEY, localStorage.getItem(KEY) === '1' ? '0' : '1'); mark(); };
+  document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('trei-input')) mark(); });
+  setTimeout(mark, 300); setInterval(mark, 1000);
+})();
 
 /* ═════ Backup: exportar / importar fichas em arquivo ═════ */
 (function initBackup(){
@@ -3266,7 +3300,7 @@ function initCalcPanel(cfg){
   <div class="sep-line"></div>
 
   <!-- PERÍCIAS -->
-  <div class="sec-label" style="margin-top:2mm;">Perícias</div>
+  <div class="sec-label" style="margin-top:2mm;display:flex;align-items:center;gap:8px;">Perícias <button type="button" id="per-filter" class="per-filter" onclick="window.togglePerFilter()">☐ só treinadas</button></div>
   <div class="main-grid">
     <div>
       <table class="pericias-table">
@@ -4052,8 +4086,8 @@ LIMITE CRÉD ░░░░
       <div class="panel" style="margin-bottom:2mm;">
         <div class="sec-label" style="margin-bottom:1mm;">Capacidade</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:1mm;">
-          <div><div style="font-size:7px;color:var(--ash);">Carga Máx.</div><input type="text" data-save="carga_max" style="height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-size:10px;font-family:'Barlow Condensed',sans-serif;outline:none;width:100%;"></div>
-          <div><div style="font-size:7px;color:var(--ash);">Limite Itens</div><input type="text" data-save="limite_itens" style="height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-size:10px;font-family:'Barlow Condensed',sans-serif;outline:none;width:100%;"></div>
+          <div><div style="font-size:7px;color:var(--ash);">Carga Máx. (5×FOR)</div><input type="text" data-save="carga_max" style="height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-size:10px;font-family:'Barlow Condensed',sans-serif;outline:none;width:100%;"></div>
+          <div><div style="font-size:7px;color:var(--ash);">Limite Itens (sobrecarga)</div><input type="text" data-save="limite_itens" style="height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-size:10px;font-family:'Barlow Condensed',sans-serif;outline:none;width:100%;"></div>
           <div style="grid-column:1/-1;margin-top:1mm;"><div style="font-size:7px;color:var(--ash);">Limite de Crédito</div><input type="text" data-save="limite_credito" style="height:14px;border:none;border-bottom:1px solid var(--smoke);background:transparent;color:#1a0a00;font-size:10px;font-family:'Barlow Condensed',sans-serif;outline:none;width:100%;"></div>
         </div>
       </div>
