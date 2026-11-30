@@ -356,6 +356,8 @@
   <div class="hub-status">
     <div class="online-count">● <span id="online-count">0</span> online</div>
     <button class="session-btn primary"   onclick="addPlayerPrompt()">+ Jogador</button>
+    <button class="session-btn secondary" onclick="window.hubBackup()" title="Baixar um arquivo com todas as fichas">💾 Backup</button>
+    <button class="session-btn secondary" onclick="window.hubRestore()" title="Restaurar de um arquivo">📂 Restaurar</button>
     <button class="act-btn" style="color:var(--ash);" onclick="window.doGateLogout()">Sair</button>
   </div>
 </div>
@@ -1073,7 +1075,7 @@ function mkPlayerGroup(name,player){
     <button class="act-btn" style="color:var(--ash);" onclick="removePlayer('${name}')">✕ Remover</button></div>`;
   const row=document.createElement('div');
   row.className='char-row';
-  for(let slot=1;slot<=3;slot++) row.appendChild(mkCard(name,player,slot));
+  for(let slot=1;slot<=4;slot++) row.appendChild(mkCard(name,player,slot));
   wrap.appendChild(row);
   return wrap;
 }
@@ -1149,7 +1151,7 @@ function updateSels(data){
   // Dano/Cura / Medo — agem por PERSONAGEM (cada ficha tem seus próprios pontos)
   const chars=[];
   names.forEach(n=>{
-    for(let slot=1;slot<=3;slot++){
+    for(let slot=1;slot<=4;slot++){
       const suf=slot===1?'':String(slot);
       const nome=data[n]['ficha'+suf]?.inputs?.id_nome?.trim();
       if(nome) chars.push({value:n+'|'+slot,label:n+' — '+nome});
@@ -1200,7 +1202,7 @@ function resolveCharTargets(target){
   }
   const out=[];
   Object.keys(window._pd||{}).forEach(n=>{
-    for(let slot=1;slot<=3;slot++){
+    for(let slot=1;slot<=4;slot++){
       const suf=slot===1?'':String(slot);
       if(window._pd[n]['ficha'+suf]?.inputs?.id_nome?.trim()) out.push({name:n,slot});
     }
@@ -2384,6 +2386,100 @@ document.addEventListener('pointerdown', () => { mwAudio(); }, { once: true }); 
 })();
 
 
+
+/* ═════ Backup geral / restauração (mestre) ═════ */
+(function initHubBackup(){
+  const _stamp = () => new Date().toISOString().slice(0, 10);
+  const _slug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ficha';
+  function _download(obj, name){
+    const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+  function _pickJson(cb){
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = () => {
+      const f = i.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { let d; try { d = JSON.parse(r.result); } catch (e) { return alert('Esse arquivo não é um JSON válido.'); } cb(d); };
+      r.readAsText(f);
+    };
+    i.click();
+  }
+  const _wait = ms => new Promise(r => setTimeout(r, ms));
+
+  const _SUF = s => s === 1 ? '' : String(s);
+  const _nomeDe = d => (d && d.ficha && d.ficha.inputs && d.ficha.inputs.id_nome) || '';
+  async function _readSlot(player, slot){
+    const base = 'players/' + player + '/', suf = _SUF(slot);
+    const g = async p => (await get(ref(db, base + p))).val();
+    return { ficha: await g('ficha' + suf), stats: await g('stats' + suf), avatar: await g('avatar' + suf), avatar_alt: slot === 3 ? await g('avatar3_alt') : null };
+  }
+  async function _writeSlot(player, slot, d){
+    const suf = _SUF(slot), u = {};
+    u['ficha' + suf] = d.ficha ?? null; u['stats' + suf] = d.stats ?? null; u['avatar' + suf] = d.avatar ?? null;
+    if (slot === 3) u['avatar3_alt'] = d.avatar_alt ?? null;
+    await update(ref(db, 'players/' + player), u);
+  }
+  const _hasData = d => !!(d && (d.ficha || d.stats || d.avatar));
+
+  const entries = o => Object.entries(o || {});
+  window.hubBackup = async function(){
+    try {
+      const g = async p => (await get(ref(db, p))).val();
+      const [players, temporarios, npcs, contacts, groups, oculto, bloq, ip, inpcs] = await Promise.all(
+        ['players', 'temporarios', 'npcs', 'msg/contacts', 'msg/groups', 'msg/oculto', 'msg/bloq', 'invencivel/players', 'invencivel/npcs'].map(g));
+      _download({ tipo: 'monte-carmesim-backup', versao: 1, exportadoEm: new Date().toISOString(), players, temporarios, npcs,
+        msg: { contacts, groups, oculto, bloq }, invencivel: { players: ip, npcs: inpcs } }, 'backup-monte-carmesim-' + _stamp() + '.json');
+    } catch (e) { alert('Não consegui ler o banco para o backup. Confira a conexão e o login.'); }
+  };
+  window.hubRestore = function(){
+    _pickJson(async data => {
+      try {
+        if (data.tipo === 'monte-carmesim-backup') {
+          const done = [];
+          const sec = async (label, n, fn) => {
+            if (!n) return;
+            if (confirm('Restaurar ' + label + ' (' + n + ')?\nIsso SUBSTITUI os dados atuais dessa parte.\nOK = restaurar · Cancelar = pular')) { await fn(); done.push(label); }
+          };
+          await sec('jogadores e fichas', entries(data.players).length, async () => { for (const [n, v] of entries(data.players)) await set(ref(db, 'players/' + n), v); });
+          await sec('fichas temporárias', entries(data.temporarios).length, async () => { await set(ref(db, 'temporarios'), data.temporarios); });
+          await sec('NPCs', entries(data.npcs).length, async () => { await set(ref(db, 'npcs'), data.npcs); });
+          const m = data.msg || {};
+          await sec('contatos e grupos de mensagens', entries(m.contacts).length + entries(m.groups).length, async () => {
+            if (m.contacts) await set(ref(db, 'msg/contacts'), m.contacts);
+            if (m.groups) await set(ref(db, 'msg/groups'), m.groups);
+            if (m.oculto) await set(ref(db, 'msg/oculto'), m.oculto);
+            if (m.bloq) await set(ref(db, 'msg/bloq'), m.bloq);
+          });
+          const inv = data.invencivel || {};
+          await sec('Invencível (jogadores e NPCs)', entries(inv.players).length + entries(inv.npcs).length, async () => {
+            for (const [n, v] of entries(inv.players)) await set(ref(db, 'invencivel/players/' + n), v);
+            if (inv.npcs) await set(ref(db, 'invencivel/npcs'), inv.npcs);
+          });
+          alert(done.length ? '✓ Restaurado: ' + done.join(', ') + '.' : 'Nada foi restaurado.');
+        } else if (data.tipo === 'monte-carmesim-ficha' && data.dados) {
+          const dest = (prompt('Jogador de destino (login):', data.jogador || '') || '').trim(); if (!dest) return;
+          const slot = parseInt(prompt('Posição do personagem (1 a 4) para "' + (data.nome || '?') + '":', String(data.slot || 1)));
+          if (![1, 2, 3, 4].includes(slot)) return;
+          if (!confirm('Colocar "' + (data.nome || '?') + '" no Personagem ' + slot + ' de ' + dest + '? Substitui o que estiver lá.')) return;
+          await _writeSlot(dest, slot, data.dados); alert('✓ Ficha importada para ' + dest + ' (personagem ' + slot + ').');
+        } else if (data.tipo === 'monte-carmesim-jogador' && Array.isArray(data.fichas)) {
+          const dest = (prompt('Jogador de destino (login):', data.jogador || '') || '').trim(); if (!dest) return;
+          const fs = data.fichas.filter(f => [1, 2, 3, 4].includes(f.slot) && f.dados);
+          if (!fs.length || !confirm('Restaurar ' + fs.length + ' personagem(ns) em ' + dest + '? Substitui as posições ' + fs.map(f => f.slot).join(', ') + '.')) return;
+          for (const f of fs) await _writeSlot(dest, f.slot, f.dados);
+          alert('✓ ' + fs.length + ' personagem(ns) restaurado(s) em ' + dest + '.');
+        } else if (data.tipo === 'monte-carmesim-temporario' && data.dados) {
+          const dest = (prompt('Ficha temporária de destino (id):', data.slug || '') || '').trim(); if (!dest) return;
+          if (!confirm('Substituir a ficha temporária "' + dest + '" pela ficha "' + (data.nome || data.slug || '?') + '"?')) return;
+          await set(ref(db, 'temporarios/' + dest), data.dados); alert('✓ Ficha temporária restaurada em "' + dest + '".');
+        } else alert('Arquivo não reconhecido. Use um arquivo exportado pelas fichas ou pelo backup do hub.');
+      } catch (e) { alert('Não consegui restaurar (sem permissão ou sem conexão). Confira se você está logado como mestre.'); }
+    });
+  };
+})();
 </script>
 
 <script>

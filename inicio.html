@@ -85,6 +85,23 @@
   .dest-card.locked{ opacity:.35; cursor:default; }
   .dest-card.locked:hover{ border-color:var(--border); transform:none; }
 
+
+  /* ── Meus personagens (faixa no dashboard) ── */
+  #my-chars{ display:none; margin-bottom:26px; text-align:left; }
+  #my-chars .mc-title{ font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:2px; color:var(--ash); text-transform:uppercase; margin-bottom:10px; text-align:center; }
+  .mc-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+  .mc-card{
+    display:flex; align-items:center; gap:12px; background:var(--panel); border:1px solid var(--border); border-left:3px solid var(--accent3);
+    border-radius:6px; padding:10px 12px; text-decoration:none; color:var(--bone); transition:border-color .15s, transform .15s; min-width:0;
+  }
+  .mc-card:hover{ border-color:var(--accent1); transform:translateY(-2px); }
+  .mc-card.vazia{ opacity:.55; border-style:dashed; }
+  .mc-photo{ width:48px; height:48px; border-radius:5px; background:#1a1140 center/cover no-repeat; border:1px solid #332966; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:20px; color:var(--ash); }
+  .mc-info{ min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .mc-name{ font-family:'Oswald',sans-serif; font-size:14px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mc-tag{ font-family:'Share Tech Mono',monospace; font-size:9px; letter-spacing:.5px; color:var(--bone); opacity:.85; text-transform:uppercase; }
+  .mc-slot{ font-family:'Share Tech Mono',monospace; font-size:8.5px; letter-spacing:1px; color:var(--accent1); text-transform:uppercase; }
+
   .logout-btn{
     font-family:'Share Tech Mono',monospace; font-size:10px; letter-spacing:1px; color:var(--ash);
     background:none; border:1px solid var(--border); border-radius:3px; padding:6px 14px; cursor:pointer;
@@ -134,6 +151,10 @@
 <!-- ── DASHBOARD ── -->
 <div id="dash">
   <div class="welcome">Conectado como <b id="whoami">—</b> · <button class="logout-btn" onclick="doLogout()">Sair</button></div>
+  <div id="my-chars">
+    <div class="mc-title">Meus personagens</div>
+    <div class="mc-grid" id="mc-grid"></div>
+  </div>
   <div class="cards">
     <a class="dest-card" href="index.html">
       <div class="dc-icon">🎭</div>
@@ -275,6 +296,33 @@ function friendlyError(e){
   return 'Algo deu errado. Tenta de novo.';
 }
 
+// ── Faixa "Meus personagens": só os 4 personagens do jogador logado ──
+const SLOT_LABELS = ['Principal', 'Secundário', 'Spinoff', 'Extra'];
+const escH = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+async function safeGet(path){ try { const s = await get(ref(db, path)); return s.exists() ? s.val() : null; } catch(e){ return null; } }
+async function loadMeusPersonagens(name){
+  const wrap = document.getElementById('my-chars'), grid = document.getElementById('mc-grid');
+  const NEX = {}; // rótulo curto da classe/NEX
+  const cards = await Promise.all(SLOT_LABELS.map(async (label, i) => {
+    const slot = i + 1, suf = slot === 1 ? '' : String(slot), base = 'players/' + name + '/';
+    const [nome, classe, nex, av] = await Promise.all([
+      safeGet(base + 'ficha' + suf + '/inputs/id_nome'), safeGet(base + 'ficha' + suf + '/classe'),
+      safeGet(base + 'ficha' + suf + '/nex'), safeGet(base + 'avatar' + suf)
+    ]);
+    return { slot, label, nome: (nome || '').trim(), classe, nex, av };
+  }));
+  grid.innerHTML = cards.map(c => {
+    const href = 'ficha-monte-carmesim.html?player=' + encodeURIComponent(name) + '&char=' + c.slot;
+    const photo = (c.av && /^(data:image\/|https?:)/.test(c.av)) ? `style="background-image:url('${c.av}')"` : '';
+    const tag = c.nome ? [c.classe ? String(c.classe).toUpperCase() : '', c.nex ? 'NEX ' + c.nex : ''].filter(Boolean).join(' · ') : '';
+    return `<a class="mc-card ${c.nome ? '' : 'vazia'}" href="${href}">
+      <div class="mc-photo" ${photo}>${photo ? '' : (c.nome ? '🎭' : '＋')}</div>
+      <div class="mc-info"><span class="mc-slot">${escH(c.label)}</span><span class="mc-name">${c.nome ? escH(c.nome) : 'Criar personagem'}</span>${tag ? `<span class="mc-tag">${escH(tag)}</span>` : ''}</div>
+    </a>`;
+  }).join('');
+  wrap.style.display = 'block';
+}
+
 onAuthStateChanged(auth, async (user) => {
   const authCard = document.getElementById('auth-card');
   const dash = document.getElementById('dash');
@@ -292,6 +340,8 @@ onAuthStateChanged(auth, async (user) => {
   }
   authCard.style.display = 'none';
   dash.style.display = 'block';
+  // jogadores veem só os próprios personagens; o mestre não tem personagens aqui
+  if (info.role !== 'master') loadMeusPersonagens(info.name); else document.getElementById('my-chars').style.display = 'none';
 });
 </script>
 </body>

@@ -194,7 +194,7 @@
   // system: 'inv' = Invencível (busca nome/papel/categoria/foto no Firebase).
   const SISTEMAS_CAMPANHAS = {
     'ordem-paranormal': [
-      { id: 'dap', icon: '🎭', title: 'Campanha DAP', desc: 'Riverside · Monte Carmesim · Runas do Vazio', sheetUrl: 'ficha-monte-carmesim.html', slots: 3, system: 'op' },
+      { id: 'dap', icon: '🎭', title: 'Campanha DAP', desc: 'Riverside · Monte Carmesim · Runas do Vazio', sheetUrl: 'ficha-monte-carmesim.html', slots: 4, slotLabels: ['Principal', 'Secundário', 'Spinoff', 'Extra'], system: 'op' },
       { id: 'temporarias', icon: '⚡', title: 'Fichas Temporárias', desc: 'Personagens rápidos · sem login', href: 'fichas-temporarias.html' },
     ],
     'invencivel': [
@@ -294,9 +294,13 @@
     container.appendChild(card);
 
     const slots = campanhaAtual.slots || 3;
-    for (let slot = 1; slot <= slots; slot++) {
-      let nomeTrim = '', tag = '', avatar = null;
+    const labels = campanhaAtual.slotLabels || [];
+    const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+    // busca todas as fichas do jogador em paralelo (mais rápido com 4 fichas)
+    const dados = await Promise.all(Array.from({ length: slots }, async (_, i) => {
+      const slot = i + 1;
+      let nomeTrim = '', tag = '', avatar = null;
       if (campanhaAtual.system === 'op') {
         const [nome, classe, nex, estagio, isSob, av] = await Promise.all([
           safeGet(nomePath(player, slot)), safeGet(classePath(player, slot)),
@@ -315,26 +319,30 @@
         tag = invTag(papel, categoria);
         avatar = av;
       }
+      return { slot, nomeTrim, tag, avatar };
+    }));
 
+    dados.forEach(({ slot, nomeTrim, tag, avatar }) => {
+      const label = (labels[slot - 1] || ('Ficha ' + slot)).toUpperCase();
       const a = document.createElement('a');
       a.className = 'char-link';
       a.href = `${campanhaAtual.sheetUrl}?player=${encodeURIComponent(player)}&char=${slot}`;
       const photo = document.createElement('div');
       photo.className = 'char-photo';
-      if (avatar) { photo.style.backgroundImage = `url(${avatar})`; } else { photo.textContent = campanhaAtual.icon || '☠'; }
+      if (avatar && /^(data:image\/|https?:)/.test(avatar)) { photo.style.backgroundImage = `url("${avatar}")`; } else { photo.textContent = campanhaAtual.icon || '☠'; }
       a.appendChild(photo);
       const info = document.createElement('div');
       info.className = 'char-info';
       info.innerHTML = nomeTrim
-        ? `<span class="char-name">${nomeTrim}</span>${tag ? `<span class="char-tag">${tag}</span>` : ''}`
+        ? `<span class="char-name">${esc(nomeTrim)}</span>${tag ? `<span class="char-tag">${esc(tag)}</span>` : ''}`
         : `<span class="char-name empty">Ficha ${slot}</span>`;
       a.appendChild(info);
       const slotTag = document.createElement('span');
       slotTag.className = 'char-slot';
-      slotTag.textContent = nomeTrim ? `FICHA ${slot}` : 'VAZIA';
+      slotTag.textContent = nomeTrim ? label : `VAZIA · ${label}`;
       a.appendChild(slotTag);
       list.appendChild(a);
-    }
+    });
   }
 
   let personagensLoaded = false;

@@ -71,6 +71,11 @@
   .btn.sm{padding:1px 8px;font-size:15px;line-height:1;}
 
   .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px;align-items:end;}
+  .calc-inline{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:12px;padding:8px 10px;background:var(--soft);border-left:3px solid var(--blood);border-radius:3px;}
+  .calc-inline b{display:block;font-family:'Oswald',sans-serif;font-size:19px;line-height:1.1;}
+  .calc-inline small{display:block;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--ash);}
+  .calc-note{margin-top:6px;}
+  @media (max-width:720px){ .calc-inline{grid-template-columns:1fr 1fr;} }
   .medo{display:flex;align-items:center;gap:6px;}
   .medo b{font-family:'Oswald',sans-serif;font-size:20px;min-width:62px;text-align:center;}
 
@@ -283,6 +288,33 @@
     #hub-divider { display:none !important; }
     #mobile-hub-tabs.show { display:flex !important; }
   }
+
+  /* ── Celular: campos sem zoom, botões maiores, foto compacta ── */
+  @media (max-width:720px){
+    body{-webkit-text-size-adjust:100%;}
+    input,textarea{font-size:16px;}
+    .pool .vals input.mx,.per .atr-in,.sub input{font-size:16px !important;}
+    .btn{min-height:40px;}
+    .btn.sm{min-width:46px;min-height:44px;font-size:22px;}
+    .pool .btns button{min-height:46px;}
+    .sheet{box-shadow:none;}
+    .row-x{min-width:36px;min-height:38px;font-size:20px;padding:0;}
+    .per{grid-template-columns:1.6fr 48px 1.4fr 36px;}
+    .atq{grid-template-columns:1fr 1fr 36px;}
+    .hab{grid-template-columns:1fr 36px;}
+    .portrait{max-height:210px;} .portrait img{max-height:210px;}
+    .sec{letter-spacing:2px;}
+    .atrs{gap:8px;} .atr input{width:56px;height:56px;}
+    .foot .btn{flex:1;}
+    h1{word-break:break-word;}
+    .topbar{padding:0 8px;}
+  }
+  /* atalho de PV/PE/SAN fixo ao rolar (só no celular) */
+  #mini-hud{display:none;position:fixed;top:28px;left:0;right:0;z-index:9980;background:rgba(26,19,48,.97);color:#fff;font-family:'Share Tech Mono',monospace;font-size:12px;justify-content:space-around;padding:6px 8px;border-bottom:1px solid #3a2f6a;cursor:pointer;}
+  #mini-hud b{font-weight:400;} #mini-hud .pv{color:#ef7a7a;} #mini-hud .pe{color:#4fd1c0;} #mini-hud .san{color:#c8a2ff;}
+  @media (max-width:720px){ #mini-hud.show{display:flex;} }
+  body.no-char #mini-hud{display:none !important;}
+  @media print{#mini-hud{display:none !important;}}
   @media print { #char-tab-bar, #side-menu, #side-menu-overlay, #prefs-panel, #party-pane, #hub-divider, #mobile-hub-tabs { display:none !important; } body{padding-top:0;} #hub-mode-wrap.hub-active{display:block;height:auto;} #hub-mode-wrap.hub-active #ficha-pane{overflow:visible;} }
 </style>
 </head>
@@ -363,6 +395,9 @@
 
   <button class="sm-item" onclick="event.stopPropagation();window.togglePrefsPanel();window.toggleSideMenu(false);">⚙️ Preferências</button>
   <button class="sm-item" onclick="window.toggleCalcPanel(true);window.toggleSideMenu(false);">📐 Cálculos</button>
+  <div class="sm-section-label">Backup em arquivo</div>
+  <button class="sm-item" onclick="window.exportTemp();window.toggleSideMenu(false);">⬇ Exportar esta ficha</button>
+  <button class="sm-item" onclick="window.importTemp();window.toggleSideMenu(false);">⬆ Importar de arquivo</button>
   <button class="sm-item" id="hub-mode-toggle" onclick="window.toggleHubMode();window.toggleSideMenu(false);">👥 Hub do Grupo</button>
 
   <div class="sm-divider"></div>
@@ -453,6 +488,7 @@ const statusEl = () => document.getElementById('status');
 function setStatus(t, cls){ const s=statusEl(); if(s){ s.textContent=t; s.className='status '+cls; } }
 
 function flushCampos(){
+  if (window.__noSave) return;   // durante uma importação não sobrescreve os dados
   clearTimeout(timer); timer=null;
   const p = {...pending}; Object.keys(pending).forEach(k=>delete pending[k]);
   if(!Object.keys(p).length) return;
@@ -464,6 +500,7 @@ function setCampo(k, v, now){
   if (now) flushCampos(); else { clearTimeout(timer); timer = setTimeout(flushCampos, 350); }
 }
 function saveList(name, now){
+  if (window.__noSave) return;
   setStatus('… salvando','sav');
   const go = () => set(ref(db, base+'/'+name), L[name].length ? L[name] : null).then(()=>setStatus('● Salvo','ok')).catch(()=>setStatus('✕ Erro ao salvar','off'));
   clearTimeout(listTimers[name]);
@@ -517,6 +554,14 @@ function build(){
       <div><label class="lbl">Medidor de Medo</label>
         <div class="medo"><button class="btn sm" data-medo="-1">−</button><b id="medo-lbl">0 / 20</b><button class="btn sm" data-medo="1">+</button></div></div>
     </div>
+    <div class="calc-inline">
+      <div><label class="lbl">Teste de ritual</label><b id="ci_ritual">16</b><small>15 + PE · 1º círc.</small></div>
+      <div><label class="lbl">DT rituais (calc.)</label><b id="ci_dt">—</b><small>10 + NEX/5 + PRE</small></div>
+      <div><label class="lbl">Bloqueio</label><b id="ci_bloq">—</b><small>−Fortitude no dano</small></div>
+      <div><label class="lbl">Carga máx.</label><b id="ci_carga">—</b><small>5 × FOR</small></div>
+      <div><label class="lbl">Sobrecarga</label><b id="ci_sobre">—</b><small>2× a carga</small></div>
+    </div>
+    <p class="small calc-note">Ritual: Ocultismo contra 15 + PE do ritual · falhou por 1–4: perde o custo em PE de Sanidade atual · falhou por 5+: perde o custo como Sanidade máxima · 1º círculo 16 · 2º 18 · 3º 21 · 4º 25 (custo 1/3/6/10 PE). Bloquear: reação que reduz o dano em seu bônus de Fortitude. Sobrecarregado: −5 Defesa, −5 perícias, −3 m.</p>
 
     <div class="sec">Ataques</div>
     <div class="atq-head"><span>Arma / Ataque</span><span>Teste</span><span>Dano</span><span>Crít.</span><span>Alcance</span><span>Munição</span><span></span></div>
@@ -937,7 +982,9 @@ function initMsgWidget(cfg){
   .mw-play:hover,.mw-testbtn:hover{border-color:#8a7bff;}
   @media (max-width:720px){
     #mw-panel{left:0;right:0;bottom:0;top:28px;width:auto;height:auto;border-radius:10px 10px 0 0;}
-    #mw-launcher{left:8px;bottom:8px;padding:8px 11px;}
+    #mw-launcher{left:10px;bottom:10px;width:48px;height:48px;padding:0;justify-content:center;border-radius:50%;border-left-width:1px;font-size:21px;}
+    #mw-launcher .mw-lbl{display:none;}
+    #mw-launcher .mw-badge{position:absolute;top:-4px;right:-4px;}
     body:has(#mobile-hub-tabs.show) #mw-launcher{bottom:56px;}
   }
   @media print{#mw-root{display:none !important;}}`;
@@ -947,7 +994,7 @@ function initMsgWidget(cfg){
   const root = document.createElement('div');
   root.id = 'mw-root';
   root.innerHTML = `
-    <button id="mw-launcher" type="button" data-a="toggle">💬 Mensagens <span class="mw-badge" id="mw-badge" hidden>0</span></button>
+    <button id="mw-launcher" type="button" data-a="toggle">💬<span class="mw-lbl"> Mensagens</span> <span class="mw-badge" id="mw-badge" hidden>0</span></button>
     <div id="mw-panel" hidden><div id="mw-head"></div><div id="mw-body"></div></div>
     <div id="mw-lightbox" hidden data-a="unzoom"></div>`;
   document.body.appendChild(root);
@@ -1364,7 +1411,8 @@ function initCalcPanel(cfg){
       out.innerHTML = `<div class="cp-big" style="font-size:20px;">Ocultismo contra DT ${DT}</div><div class="cp-f">DT = 15 + custo em PE (${custo})</div>
         <table class="cp-tbl"><tr><td>${DT} ou mais</td><td class="cp-ok">Sem consequência</td></tr>
         <tr><td>${DT - 4} a ${DT - 1} (errou por 1 a 4)</td><td class="cp-warn">Perde ${custo} de Sanidade atual</td></tr>
-        <tr><td>${DT - 5} ou menos (errou por 5+)</td><td class="cp-no">Perde ${custo} de Sanidade permanentemente</td></tr></table>`;
+        <tr><td>${DT - 5} ou menos (errou por 5+)</td><td class="cp-no">Perde ${custo} de Sanidade máxima</td></tr></table>
+        <div class="cp-note">Custo padrão por círculo: 1º (1 PE) → DT 16 · 2º (3 PE) → DT 18 · 3º (6 PE) → DT 21 · 4º (10 PE) → DT 25</div>`;
     } else {
       const perm = { medo1: 1, medo2: 2, medo3: 3 }[P.tipo];
       out.innerHTML = `<div class="cp-big" style="font-size:20px;">Sem teste de Ocultismo</div>
@@ -1395,7 +1443,7 @@ function initCalcPanel(cfg){
       <tr><td>DT dos seus rituais</td><td><b>${dt}</b> = 10 + NEX/5 + PRE</td></tr>
       <tr><td>Suportar ritual</td><td>Ocultismo contra DT 15 + custo em PE</td></tr>
       <tr><td>Errou por 1 a 4</td><td>Perde o custo em PE como Sanidade atual</td></tr>
-      <tr><td>Errou por 5 ou mais</td><td>Perde o custo em PE como Sanidade permanente</td></tr>
+      <tr><td>Errou por 5 ou mais</td><td>Perde o custo em PE como Sanidade máxima</td></tr>
       <tr><td>Bloquear</td><td>${F.trained ? `Reação · RD ${rd}` : 'Precisa de Fortitude treinada'}</td></tr>
       <tr><td>Terreno difícil</td><td>Custa o dobro do deslocamento</td></tr>
       <tr><td>Limite de carga</td><td><b>${lim}</b> espaços (5 × FOR)</td></tr>
@@ -1416,14 +1464,36 @@ function initCalcPanel(cfg){
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) window.toggleCalcPanel(false); });
   window.calcIdentityChanged = function(){ P = load(); if (open && panel) { readPrefsToInputs(); update(); } };
 
-  // preenchimento automático de DT (ex.: campo DT Rituais da ficha Monte Carmesim)
-  if (cfg.autoDT) {
-    setInterval(() => {
-      try { const S = cfg.getState(), p = load(); cfg.autoDT(10 + Math.round(S.nex / 5) + S.pre + n(p.dtExtra)); } catch (e) {}
-    }, 1500);
+  // preenchimento automático dentro da ficha (DT, bloqueio, carga…)
+  if (cfg.autoDT || cfg.onTick) {
+    const run = () => {
+      try {
+        const S = cfg.getState(), p = load();
+        if (cfg.autoDT) cfg.autoDT(10 + Math.round(S.nex / 5) + S.pre + n(p.dtExtra));
+        if (cfg.onTick) cfg.onTick(S, p);
+      } catch (e) {}
+    };
+    setTimeout(run, 700);
+    setInterval(run, 1200);
   }
 }
 
+
+(function miniHud(){
+  const hud = document.createElement('div'); hud.id = 'mini-hud'; document.body.appendChild(hud);
+  const upd = () => {
+    const c = (typeof L !== 'undefined' && L.campos) || {};
+    const f = (a, m) => (c[a] === undefined || c[a] === '' ? '—' : c[a]) + '/' + (c[m] === undefined || c[m] === '' ? '—' : c[m]);
+    hud.innerHTML = `<span class="pv">PV <b>${f('pv_at','pv_mx')}</b></span><span class="pe">PE <b>${f('pe_at','pe_mx')}</b></span><span class="san">SAN <b>${f('san_at','san_mx')}</b></span>`;
+  };
+  hud.addEventListener('click', () => { const p = document.querySelector('.pools'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  let obs = null;
+  setInterval(() => {
+    upd();
+    const p = document.querySelector('.pools');
+    if (p && !obs && 'IntersectionObserver' in window) { obs = new IntersectionObserver(es => hud.classList.toggle('show', !es[0].isIntersecting), { threshold: 0.05 }); obs.observe(p); }
+  }, 700);
+})();
 
 initCalcPanel({
   key: () => 'tp_' + slug,
@@ -1438,8 +1508,59 @@ initCalcPanel({
     };
     return { nex: parseInt(String(c.nex || '').replace(/[^\d]/g, '')) || 0, pre: num(c.a_pre), forc: num(c.a_for), vig: num(c.a_vig), fort: skill('Fortitude'), refl: skill('Reflexos'), luta: skill('Luta') };
   },
+  onTick: (S, P) => {
+    const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+    const lim = S.forc <= 0 ? 2 : 5 * S.forc;
+    const rd = S.fort.trained ? Math.max(0, S.fort.bonus + (P.casca ? S.vig : 0)) : 0;
+    set('ci_ritual', '16');
+    set('ci_dt', String(10 + Math.round(S.nex / 5) + S.pre + (parseInt(P.dtExtra) || 0)));
+    set('ci_bloq', S.fort.trained ? '−' + rd : 'sem treino');
+    set('ci_carga', lim + ' espaços');
+    set('ci_sobre', 'até ' + lim * 2);
+  },
   applyDT: dt => { const el = document.querySelector('[data-k="dt"]'); if (el) el.value = String(dt); setCampo('dt', String(dt), true); }
 });
+
+/* ═════ Backup: exportar / importar esta ficha em arquivo ═════ */
+(function initBackupTmp(){
+  const _stamp = () => new Date().toISOString().slice(0, 10);
+  const _slug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ficha';
+  function _download(obj, name){
+    const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+  function _pickJson(cb){
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = () => {
+      const f = i.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { let d; try { d = JSON.parse(r.result); } catch (e) { return alert('Esse arquivo não é um JSON válido.'); } cb(d); };
+      r.readAsText(f);
+    };
+    i.click();
+  }
+  const _wait = ms => new Promise(r => setTimeout(r, ms));
+
+  window.exportTemp = async function(){
+    flushCampos(); await _wait(700);
+    try {
+      const snap = await get(ref(db, base));
+      _download({ tipo: 'monte-carmesim-temporario', versao: 1, exportadoEm: new Date().toISOString(), slug, nome: (L.campos && L.campos.nome) || slug, dados: snap.val() },
+        'temporario-' + _slug(slug) + '-' + _stamp() + '.json');
+    } catch (e) { alert('Não consegui ler a ficha para exportar. Confira a conexão.'); }
+  };
+  window.importTemp = function(){
+    _pickJson(async data => {
+      if (data.tipo !== 'monte-carmesim-temporario' || !data.dados) return alert('Arquivo não reconhecido. Use um arquivo exportado por uma ficha temporária.');
+      if (!confirm('Substituir a ficha atual (' + ((L.campos && L.campos.nome) || slug) + ') pela ficha "' + (data.nome || data.slug || '?') + '" do arquivo? Não dá para desfazer.')) return;
+      window.__noSave = true;
+      try { await set(ref(db, base), data.dados); location.reload(); }
+      catch (e) { window.__noSave = false; alert('Não consegui importar. Confira a conexão.'); }
+    });
+  };
+})();
 </script>
 </body>
 </html>

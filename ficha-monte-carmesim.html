@@ -500,6 +500,11 @@
     align-items: end;
   }
 
+  /* barra Classe / NEX / Origem: quebra linha no celular em vez de estourar a largura */
+  @media (max-width:720px){
+    div:has(> #classeSelect){flex-wrap:wrap !important;row-gap:6px;}
+    #origemSelect,#classeSelect{max-width:62vw;}
+  }
   /* ── Linhas extras de Habilidades & Rituais ── */
   .abilities-item { position: relative; align-items: start; }
   .hab-ta {
@@ -1098,7 +1103,7 @@
     if (btn) btn.textContent = (name && name.trim()) ? name.trim() : `Ficha ${slot}`;
   }
   async function refreshAllCharTabLabels() {
-    await Promise.all([1, 2, 3].map(async slot => {
+    await Promise.all([1, 2, 3, 4].map(async slot => {
       try {
         const snap = await get(ref(db, tabLabelPath(slot)));
         setCharTabLabel(slot, snap.exists() ? snap.val() : '');
@@ -1106,11 +1111,11 @@
     }));
   }
 
-  // ── Character slot (até 3 personagens por player) ──────────────────────
+  // ── Character slot (até 4 personagens por player) ──────────────────────
   // Slot 1 usa os mesmos caminhos de sempre (players/<nome>/ficha, /stats,
-  // /avatar) para não perder nenhuma ficha já salva. Slots 2 e 3 usam
-  // caminhos irmãos (ficha2/stats2/avatar2, ficha3/stats3/avatar3).
-  window.CHAR_SLOT = [1,2,3].includes(parseInt(params.get('char'))) ? parseInt(params.get('char')) : 1;
+  // /avatar) para não perder nenhuma ficha já salva. Slots 2, 3 e 4 usam
+  // caminhos irmãos (ficha2/stats2/avatar2, ficha3/…, ficha4/…). O slot 4 é uma ficha comum.
+  window.CHAR_SLOT = [1,2,3,4].includes(parseInt(params.get('char'))) ? parseInt(params.get('char')) : 1;
   const slotSuffix = () => (window.CHAR_SLOT === 1 ? '' : String(window.CHAR_SLOT));
   const fichaPath  = () => `players/${playerName}/ficha${slotSuffix()}`;
   const statsPath  = () => `players/${playerName}/stats${slotSuffix()}`;
@@ -1610,7 +1615,7 @@
     list.innerHTML = '';
     let count = 0;
     Object.entries(players).forEach(([name, p]) => {
-      [1,2,3].forEach(slot => {
+      [1,2,3,4].forEach(slot => {
         if (!visible[name+'_'+slot]) return;
         if (name === playerName && slot === window.CHAR_SLOT) return; // não mostra a própria ficha aberta agora
         const suf = slot === 1 ? '' : String(slot);
@@ -1789,6 +1794,7 @@
 
   // ── Full save to Firebase ──────────────────────────────────────────────────
   window.saveAll = () => {
+    if (window.__noSave) return;   // durante uma importação não sobrescreve os dados
     const inputs = {};
     document.querySelectorAll('input[data-save], textarea[data-save]').forEach(el => {
       inputs[el.dataset.save] = el.value;
@@ -2082,7 +2088,9 @@ function initMsgWidget(cfg){
   .mw-play:hover,.mw-testbtn:hover{border-color:#8a7bff;}
   @media (max-width:720px){
     #mw-panel{left:0;right:0;bottom:0;top:28px;width:auto;height:auto;border-radius:10px 10px 0 0;}
-    #mw-launcher{left:8px;bottom:8px;padding:8px 11px;}
+    #mw-launcher{left:10px;bottom:10px;width:48px;height:48px;padding:0;justify-content:center;border-radius:50%;border-left-width:1px;font-size:21px;}
+    #mw-launcher .mw-lbl{display:none;}
+    #mw-launcher .mw-badge{position:absolute;top:-4px;right:-4px;}
     body:has(#mobile-hub-tabs.show) #mw-launcher{bottom:56px;}
   }
   @media print{#mw-root{display:none !important;}}`;
@@ -2092,7 +2100,7 @@ function initMsgWidget(cfg){
   const root = document.createElement('div');
   root.id = 'mw-root';
   root.innerHTML = `
-    <button id="mw-launcher" type="button" data-a="toggle">💬 Mensagens <span class="mw-badge" id="mw-badge" hidden>0</span></button>
+    <button id="mw-launcher" type="button" data-a="toggle">💬<span class="mw-lbl"> Mensagens</span> <span class="mw-badge" id="mw-badge" hidden>0</span></button>
     <div id="mw-panel" hidden><div id="mw-head"></div><div id="mw-body"></div></div>
     <div id="mw-lightbox" hidden data-a="unzoom"></div>`;
   document.body.appendChild(root);
@@ -2509,7 +2517,8 @@ function initCalcPanel(cfg){
       out.innerHTML = `<div class="cp-big" style="font-size:20px;">Ocultismo contra DT ${DT}</div><div class="cp-f">DT = 15 + custo em PE (${custo})</div>
         <table class="cp-tbl"><tr><td>${DT} ou mais</td><td class="cp-ok">Sem consequência</td></tr>
         <tr><td>${DT - 4} a ${DT - 1} (errou por 1 a 4)</td><td class="cp-warn">Perde ${custo} de Sanidade atual</td></tr>
-        <tr><td>${DT - 5} ou menos (errou por 5+)</td><td class="cp-no">Perde ${custo} de Sanidade permanentemente</td></tr></table>`;
+        <tr><td>${DT - 5} ou menos (errou por 5+)</td><td class="cp-no">Perde ${custo} de Sanidade máxima</td></tr></table>
+        <div class="cp-note">Custo padrão por círculo: 1º (1 PE) → DT 16 · 2º (3 PE) → DT 18 · 3º (6 PE) → DT 21 · 4º (10 PE) → DT 25</div>`;
     } else {
       const perm = { medo1: 1, medo2: 2, medo3: 3 }[P.tipo];
       out.innerHTML = `<div class="cp-big" style="font-size:20px;">Sem teste de Ocultismo</div>
@@ -2540,7 +2549,7 @@ function initCalcPanel(cfg){
       <tr><td>DT dos seus rituais</td><td><b>${dt}</b> = 10 + NEX/5 + PRE</td></tr>
       <tr><td>Suportar ritual</td><td>Ocultismo contra DT 15 + custo em PE</td></tr>
       <tr><td>Errou por 1 a 4</td><td>Perde o custo em PE como Sanidade atual</td></tr>
-      <tr><td>Errou por 5 ou mais</td><td>Perde o custo em PE como Sanidade permanente</td></tr>
+      <tr><td>Errou por 5 ou mais</td><td>Perde o custo em PE como Sanidade máxima</td></tr>
       <tr><td>Bloquear</td><td>${F.trained ? `Reação · RD ${rd}` : 'Precisa de Fortitude treinada'}</td></tr>
       <tr><td>Terreno difícil</td><td>Custa o dobro do deslocamento</td></tr>
       <tr><td>Limite de carga</td><td><b>${lim}</b> espaços (5 × FOR)</td></tr>
@@ -2561,11 +2570,17 @@ function initCalcPanel(cfg){
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) window.toggleCalcPanel(false); });
   window.calcIdentityChanged = function(){ P = load(); if (open && panel) { readPrefsToInputs(); update(); } };
 
-  // preenchimento automático de DT (ex.: campo DT Rituais da ficha Monte Carmesim)
-  if (cfg.autoDT) {
-    setInterval(() => {
-      try { const S = cfg.getState(), p = load(); cfg.autoDT(10 + Math.round(S.nex / 5) + S.pre + n(p.dtExtra)); } catch (e) {}
-    }, 1500);
+  // preenchimento automático dentro da ficha (DT, bloqueio, carga…)
+  if (cfg.autoDT || cfg.onTick) {
+    const run = () => {
+      try {
+        const S = cfg.getState(), p = load();
+        if (cfg.autoDT) cfg.autoDT(10 + Math.round(S.nex / 5) + S.pre + n(p.dtExtra));
+        if (cfg.onTick) cfg.onTick(S, p);
+      } catch (e) {}
+    };
+    setTimeout(run, 700);
+    setInterval(run, 1200);
   }
 }
 
@@ -2586,6 +2601,19 @@ function initCalcPanel(cfg){
       };
       return { nex, pre: g('atr_pre'), forc: g('atr_for'), vig: g('atr_vig'), fort: skill('Fortitude'), refl: skill('Reflexos'), luta: skill('Luta') };
     },
+    onTick: (S, P) => {
+      const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+      const lim = S.forc <= 0 ? 2 : 5 * S.forc;
+      const rd = S.fort.trained ? Math.max(0, S.fort.bonus + (P.casca ? S.vig : 0)) : 0;
+      set('cg_ritual', '16');
+      set('cg_bloq', S.fort.trained ? '−' + rd : 'sem treino');
+      set('cg_carga', lim + ' espaços');
+      set('cg_sobre', 'até ' + lim * 2);
+      // preenche "Carga Máx." na seção Inventário se estiver vazia (só depois da ficha carregada)
+      const ready = (document.getElementById('def_base') || {}).textContent !== '—';
+      const f = document.querySelector('[data-save="carga_max"]');
+      if (ready && f && !f.value && document.activeElement !== f) f.value = String(lim);
+    },
     autoDT: dt => {
       if ((document.getElementById('classeSelect') || {}).value !== 'ocultista') return;
       const it = Array.from(document.querySelectorAll('.def-item')).find(x => { const l = x.querySelector('.def-label'); return l && l.textContent.trim() === 'DT Rituais'; });
@@ -2596,6 +2624,80 @@ function initCalcPanel(cfg){
       }
     }
   });
+
+/* ═════ Backup: exportar / importar fichas em arquivo ═════ */
+(function initBackup(){
+  const _stamp = () => new Date().toISOString().slice(0, 10);
+  const _slug = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'ficha';
+  function _download(obj, name){
+    const blob = new Blob([JSON.stringify(obj)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }
+  function _pickJson(cb){
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = () => {
+      const f = i.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => { let d; try { d = JSON.parse(r.result); } catch (e) { return alert('Esse arquivo não é um JSON válido.'); } cb(d); };
+      r.readAsText(f);
+    };
+    i.click();
+  }
+  const _wait = ms => new Promise(r => setTimeout(r, ms));
+
+  const _SUF = s => s === 1 ? '' : String(s);
+  const _nomeDe = d => (d && d.ficha && d.ficha.inputs && d.ficha.inputs.id_nome) || '';
+  async function _readSlot(player, slot){
+    const base = 'players/' + player + '/', suf = _SUF(slot);
+    const g = async p => (await get(ref(db, base + p))).val();
+    return { ficha: await g('ficha' + suf), stats: await g('stats' + suf), avatar: await g('avatar' + suf), avatar_alt: slot === 3 ? await g('avatar3_alt') : null };
+  }
+  async function _writeSlot(player, slot, d){
+    const suf = _SUF(slot), u = {};
+    u['ficha' + suf] = d.ficha ?? null; u['stats' + suf] = d.stats ?? null; u['avatar' + suf] = d.avatar ?? null;
+    if (slot === 3) u['avatar3_alt'] = d.avatar_alt ?? null;
+    await update(ref(db, 'players/' + player), u);
+  }
+  const _hasData = d => !!(d && (d.ficha || d.stats || d.avatar));
+
+  const isRO = () => document.body.classList.contains('readonly-mode');
+  window.exportChar = async function(all){
+    saveAll(); await _wait(700);
+    try {
+      if (!all) {
+        const d = await _readSlot(playerName, window.CHAR_SLOT), nome = _nomeDe(d);
+        _download({ tipo: 'monte-carmesim-ficha', versao: 1, exportadoEm: new Date().toISOString(), jogador: playerName, slot: window.CHAR_SLOT, nome, dados: d },
+          'ficha-' + _slug(playerName) + '-' + window.CHAR_SLOT + '-' + _slug(nome) + '-' + _stamp() + '.json');
+      } else {
+        const fichas = [];
+        for (const s of [1, 2, 3, 4]) { const d = await _readSlot(playerName, s); if (_hasData(d)) fichas.push({ slot: s, nome: _nomeDe(d), dados: d }); }
+        _download({ tipo: 'monte-carmesim-jogador', versao: 1, exportadoEm: new Date().toISOString(), jogador: playerName, fichas }, 'fichas-' + _slug(playerName) + '-' + _stamp() + '.json');
+      }
+    } catch (e) { alert('Não consegui ler seus dados para exportar. Confira a conexão.'); }
+  };
+  window.importChar = function(){
+    if (isRO()) return alert('Entre na sua conta para importar fichas.');
+    _pickJson(async data => {
+      try {
+        if (data.tipo === 'monte-carmesim-ficha' && data.dados) {
+          const nome = data.nome || _nomeDe(data.dados) || 'sem nome';
+          const alvo = parseInt(prompt('Importar "' + nome + '" (de ' + (data.jogador || '?') + ') para qual personagem seu? (1 a 4)\nIsso SUBSTITUI o personagem escolhido.', String(window.CHAR_SLOT)));
+          if (![1, 2, 3, 4].includes(alvo)) return;
+          if (!confirm('Substituir o Personagem ' + alvo + ' por "' + nome + '"? Não dá para desfazer.')) return;
+          window.__noSave = true; await _writeSlot(playerName, alvo, data.dados);
+        } else if (data.tipo === 'monte-carmesim-jogador' && Array.isArray(data.fichas)) {
+          const fs = data.fichas.filter(f => [1, 2, 3, 4].includes(f.slot) && f.dados);
+          if (!fs.length) return alert('Esse arquivo não tem personagens.');
+          if (!confirm('Restaurar ' + fs.length + ' personagem(ns) de "' + (data.jogador || '?') + '" (posições ' + fs.map(f => f.slot).join(', ') + ')? Isso SUBSTITUI esses personagens.')) return;
+          window.__noSave = true; for (const f of fs) await _writeSlot(playerName, f.slot, f.dados);
+        } else return alert('Arquivo não reconhecido. Use um arquivo exportado pela ficha Monte Carmesim.');
+        location.reload();
+      } catch (e) { window.__noSave = false; alert('Não consegui importar (sem permissão ou sem conexão).'); }
+    });
+  };
+})();
 </script>
 </head>
 <body>
@@ -2678,12 +2780,17 @@ function initCalcPanel(cfg){
   <button class="sm-item char-tab active" id="char-tab-1" onclick="window.switchChar(1)">Personagem 1</button>
   <button class="sm-item char-tab" id="char-tab-2" onclick="window.switchChar(2)">Personagem 2</button>
   <button class="sm-item char-tab" id="char-tab-3" onclick="window.switchChar(3)">Personagem 3</button>
+  <button class="sm-item char-tab" id="char-tab-4" onclick="window.switchChar(4)">Personagem 4</button>
   <button class="sm-item" id="nex-forma-toggle" onclick="window.toggleNexForma()" style="display:none;color:#c88bff;">⇄ Trocar para NEX 50%</button>
 
   <div class="sm-divider"></div>
 
   <button class="sm-item" onclick="event.stopPropagation();window.togglePrefsPanel();window.toggleSideMenu(false);">⚙️ Preferências</button>
   <button class="sm-item" onclick="window.toggleCalcPanel(true);window.toggleSideMenu(false);">📐 Cálculos</button>
+  <div class="sm-section-label">Backup em arquivo</div>
+  <button class="sm-item" onclick="window.exportChar(false);window.toggleSideMenu(false);">⬇ Exportar este personagem</button>
+  <button class="sm-item" onclick="window.exportChar(true);window.toggleSideMenu(false);">⬇ Exportar meus personagens</button>
+  <button class="sm-item" onclick="window.importChar();window.toggleSideMenu(false);">⬆ Importar de arquivo</button>
   <button class="sm-item" id="hub-mode-toggle" onclick="window.toggleHubMode();window.toggleSideMenu(false);">👥 Hub do Grupo</button>
 
   <div class="sm-divider"></div>
@@ -3075,6 +3182,13 @@ function initCalcPanel(cfg){
     <div class="def-item"><div class="def-label">Deslocamento</div><div class="def-val" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">9m</div></div>
     <div class="def-item"><div class="def-label">DT Rituais</div><div class="def-val" contenteditable="true" style="color:#1a0a00;outline:none;"></div></div>
   </div>
+  <div class="defense-grid" id="calc-grid" style="margin-bottom:1mm;">
+    <div class="def-item"><div class="def-label">Teste de ritual <span style="font-size:5.5px;color:var(--ash);">(15+PE · 1º círc.)</span></div><div class="def-val" id="cg_ritual" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">16</div></div>
+    <div class="def-item"><div class="def-label">Bloqueio <span style="font-size:5.5px;color:var(--ash);">(−Fortitude)</span></div><div class="def-val" id="cg_bloq" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">—</div></div>
+    <div class="def-item"><div class="def-label">Carga máx. <span style="font-size:5.5px;color:var(--ash);">(5×FOR)</span></div><div class="def-val" id="cg_carga" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">—</div></div>
+    <div class="def-item"><div class="def-label">Sobrecarga <span style="font-size:5.5px;color:var(--ash);">(2×)</span></div><div class="def-val" id="cg_sobre" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">—</div></div>
+  </div>
+  <div id="cg_note" style="font-size:6.5px;line-height:1.35;color:var(--ash);margin-bottom:2mm;">Ritual: Ocultismo contra 15 + PE do ritual · falhou por 1–4: perde o custo em PE de Sanidade atual · falhou por 5+: perde o custo como Sanidade máxima · 1º círculo 16 · 2º 18 · 3º 21 · 4º 25 (custo 1/3/6/10 PE). Bloquear: reação, reduz o dano em seu bônus de Fortitude. Sobrecarregado: −5 Defesa, −5 perícias, −3 m.</div>
 
   <div class="sep-line"></div>
 
