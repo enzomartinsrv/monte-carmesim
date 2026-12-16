@@ -350,7 +350,9 @@
     if (personagensLoaded) return;
     personagensLoaded = true;
     // Mestre vê todo mundo; player vê só os próprios personagens
-    const playersToShow = currentRole === 'master' ? ALL_PLAYERS : [currentName];
+    const playersToShow = currentRole === 'master'
+      ? [...new Set([...ALL_PLAYERS, ...Object.keys(await safeGet('players') || {})])]
+      : [currentName];
     for (const player of playersToShow) {
       await buildPlayerCard(player);
     }

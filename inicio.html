@@ -139,7 +139,8 @@
   </div>
 
   <div class="panel" id="panel-signup">
-    <div class="field"><label>Código de convite</label><input type="text" id="signup-code" placeholder="ex: LUC-XXXXXX" style="text-transform:uppercase;"></div>
+    <div class="field"><label>Código de convite</label><input type="text" id="signup-code" placeholder="ex: MC-XXXX-XXXX-XXXX" style="text-transform:uppercase;"></div>
+    <div class="field"><label>Seu nome (jogador)</label><input type="text" id="signup-name" maxlength="20" autocomplete="nickname"></div>
     <div class="field"><label>E-mail</label><input type="email" id="signup-email" autocomplete="username"></div>
     <div class="field"><label>Senha</label><input type="password" id="signup-pass" autocomplete="new-password"></div>
     <div class="field"><label>Confirmar senha</label><input type="password" id="signup-pass2" autocomplete="new-password"></div>
@@ -211,15 +212,27 @@ const app = initializeApp({
 const auth = getAuth(app);
 const db = getDatabase(app);
 
-// ── Códigos de convite (Fase 0) — cada um já vinculado a um nome + papel ──
-const INVITE_CODES = {
-  'LUC-SXANXC': { name:'Lucas',  role:'player' },
-  'GAB-CZAP4X': { name:'Gabi',   role:'player' },
-  'JOA-MFK1Z8': { name:'Joao',   role:'player' },
-  'KAR-6QSHT2': { name:'Karina', role:'player' },
-  'ANA-4CCE8Q': { name:'Ana',    role:'player' },
-  'GM-5WMS8ZBV':{ name:'Mestre', role:'master' },
-};
+// ── Códigos de convite para players novos ──
+// Aqui ficam só os "hashes" (impressões digitais): os códigos em si não aparecem no site.
+const INVITE_HASHES = [
+  '89c252c9854ead9b782fa718393e74d5935d079e4c563a5a2bc414daec44198d',
+  '4fcfb9742e43f84c0cbe876f49416de9ea196d2e0a40bd1dea6912d1b0fdf076',
+  '0a9a1a4d817acf2ae9b888f517958d73e7c7166775136d8a9ac15999da9740e0',
+  '95d1626a09979544c4e0567cc49eeda6a63ba9152e70029da9ed7066394fbb47',
+  '5de3c25f49233fb38c4994e483a76a2b0dda18fb5719b27b19bccd276045c3d5',
+];
+const BASE_NAMES = ['Lucas','Gabi','Joao','Karina','Ana','Mestre'];
+let signingUp = false;
+
+async function sha256(t){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+// sem acentos, só letras e números, sempre no formato "Nome"
+function cleanName(t){
+  const n = t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9]/g,'').slice(0,20);
+  return n ? n[0].toUpperCase() + n.slice(1).toLowerCase() : '';
+}
 
 window.switchTab = (tab) => {
   document.getElementById('tab-login').classList.toggle('active', tab==='login');
@@ -250,35 +263,45 @@ window.doLogin = async () => {
 
 window.doSignup = async () => {
   const code  = document.getElementById('signup-code').value.trim().toUpperCase();
+  const name  = cleanName(document.getElementById('signup-name').value);
   const email = document.getElementById('signup-email').value.trim();
   const pass  = document.getElementById('signup-pass').value;
   const pass2 = document.getElementById('signup-pass2').value;
   const btn = document.getElementById('signup-btn');
+  const fail = t => { setMsg('signup-msg', t, 'err'); btn.disabled = false; signingUp = false; };
 
-  if (!code || !email || !pass || !pass2) { setMsg('signup-msg','Preencha todos os campos.','err'); return; }
-  if (pass !== pass2) { setMsg('signup-msg','As senhas não são iguais.','err'); return; }
-  if (pass.length < 6) { setMsg('signup-msg','A senha precisa ter pelo menos 6 caracteres.','err'); return; }
-
-  const entry = INVITE_CODES[code];
-  if (!entry) { setMsg('signup-msg','Código de convite inválido.','err'); return; }
+  if (!code || !name || !email || !pass || !pass2) return fail('Preencha todos os campos.');
+  if (pass !== pass2) return fail('As senhas não são iguais.');
+  if (pass.length < 6) return fail('A senha precisa ter pelo menos 6 caracteres.');
+  if (BASE_NAMES.includes(name)) return fail('Esse nome já está em uso.');
 
   btn.disabled = true; setMsg('signup-msg','Verificando código...','');
   try {
-    const claimedSnap = await get(ref(db, 'playerAccounts/'+entry.name));
-    if (claimedSnap.exists()) {
-      setMsg('signup-msg','Esse código já foi usado para criar uma conta.','err');
-      btn.disabled = false; return;
-    }
+    const hash = await sha256(code);
+    if (!INVITE_HASHES.includes(hash)) return fail('Código de convite inválido.');
+    const claim = 'playerAccounts/_c_' + hash.slice(0,20);
+    if ((await get(ref(db, claim))).exists()) return fail('Esse código já foi usado.');
+    if ((await get(ref(db, 'playerAccounts/'+name))).exists()) return fail('Esse nome já está em uso.');
+
     setMsg('signup-msg','Criando conta...','');
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
+    signingUp = true;
+    let cred;
+    try { cred = await createUserWithEmailAndPassword(auth, email, pass); }
+    catch (e) {
+      if (e.code !== 'auth/email-already-in-use') throw e;
+      // cadastro que parou no meio: entra com a mesma senha e termina
+      cred = await signInWithEmailAndPassword(auth, email, pass);
+      if ((await get(ref(db, 'users/'+cred.user.uid))).exists()) return fail('Esse e-mail já tem conta. Use "Entrar".');
+    }
     const uid = cred.user.uid;
-    await set(ref(db, 'playerAccounts/'+entry.name), uid);
-    await set(ref(db, 'users/'+uid), { name: entry.name, role: entry.role });
-    setMsg('signup-msg','Conta criada!','ok');
+    await set(ref(db, 'playerAccounts/'+name), uid);
+    await set(ref(db, claim), uid);
+    await set(ref(db, 'users/'+uid), { name, role: 'player' });
+    location.reload();
   } catch (e) {
-    setMsg('signup-msg', friendlyError(e), 'err');
+    console.error(e);
+    fail(/permission/i.test((e.code||'') + e.message) ? 'O Firebase bloqueou o cadastro (regras). Avise o mestre.' : friendlyError(e));
   }
-  btn.disabled = false;
 };
 
 window.doLogout = async () => {
@@ -332,7 +355,11 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   const snap = await get(ref(db, 'users/'+user.uid));
-  const info = snap.exists() ? snap.val() : { name: user.email, role: 'player' };
+  if (!snap.exists()) {
+    if (!signingUp) setMsg('login-msg','Cadastro incompleto: use "Criar conta" com o mesmo e-mail, senha e código.','err');
+    return;
+  }
+  const info = snap.val();
   document.getElementById('whoami').textContent = info.name + (info.role==='master' ? ' (Mestre)' : '');
   document.getElementById('hub-card').classList.toggle('locked', info.role !== 'master');
   if (info.role !== 'master') {

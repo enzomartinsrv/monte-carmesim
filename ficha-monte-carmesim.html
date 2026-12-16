@@ -1062,7 +1062,7 @@
   const playerName = params.get('player') || '';
 
   // Block access if not an allowed player
-  if (!playerName || !ALLOWED.includes(playerName)) {
+  const negarAcesso = () => {
     document.body.innerHTML = `
       <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#0a0a0a;color:#1f10ad;font-family:'Oswald',sans-serif;text-align:center;gap:16px;">
         <div style="font-size:48px;">☠</div>
@@ -1071,6 +1071,11 @@
         <div style="font-size:11px;color:#444;margin-top:8px;">Use o link fornecido pelo mestre.</div>
       </div>`;
     throw new Error('Acesso negado');
+  };
+  if (!/^[A-Za-z][A-Za-z0-9]{0,19}$/.test(playerName) || playerName === 'Mestre') negarAcesso();
+  // players novos: vale qualquer nome que tenha conta criada
+  if (!ALLOWED.includes(playerName)) {
+    get(ref(db, 'playerAccounts/' + playerName)).then(s => { if (!s.exists()) negarAcesso(); }).catch(() => {});
   }
 
   window.PLAYER_NAME = playerName;

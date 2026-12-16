@@ -227,9 +227,9 @@ function render(){
   list.innerHTML = '';
 
   let any = false;
-  ORDER.forEach(name => {
+  [...new Set([...ORDER, ...Object.keys(players)])].forEach(name => {
     const p = players[name]; if (!p) return;
-    const slots = [1,2,3].filter(slot => visible[name+'_'+slot]);
+    const slots = [1,2,3,4].filter(slot => visible[name+'_'+slot]);
     if (!slots.length) return;
     any = true;
 
@@ -317,7 +317,7 @@ function mkCard(name, p, slot){
 
 function checkPopups(){
   Object.entries(players).forEach(([name,p]) => {
-    [1,2,3].forEach(slot => {
+    [1,2,3,4].forEach(slot => {
       if (!visible[name+'_'+slot]) return;
       const key = name+'_'+slot;
       const s = suf(slot);
