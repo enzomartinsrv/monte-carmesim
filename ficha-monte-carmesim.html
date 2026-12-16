@@ -1087,6 +1087,8 @@
   window.CURRENT_ROLE = 'guest';
   function applyRoleUI(role){
     window.CURRENT_ROLE = role;
+    const limpar = document.getElementById('btn-limpar-ficha');
+    if (limpar) limpar.style.display = role === 'master' ? '' : 'none';
     const banner = document.getElementById('role-banner');
     if (role === 'other') {
       document.body.classList.add('readonly-mode');
@@ -1099,6 +1101,44 @@
       if (banner) banner.style.display = 'none';
     }
   }
+  // ── Limpar ficha (só o mestre, com senha) ──
+  function pedirSenha(texto) {
+    return new Promise(resolve => {
+      const d = document.createElement('dialog');
+      d.style.cssText = 'background:#12101c;color:#eee;border:1px solid #1f10ad;padding:20px;max-width:320px;';
+      d.innerHTML = '<p style="margin:0 0 12px;"></p><input type="password" autocomplete="off" placeholder="Senha" style="width:100%;box-sizing:border-box;padding:8px;margin-bottom:12px;"><div style="display:flex;gap:8px;justify-content:flex-end;"><button type="button">Cancelar</button><button type="button">Limpar</button></div>';
+      d.querySelector('p').textContent = texto;
+      const input = d.querySelector('input'), [nao, sim] = d.querySelectorAll('button');
+      const fim = v => { d.close(); d.remove(); resolve(v); };
+      nao.onclick = () => fim(null);
+      sim.onclick = () => fim(input.value);
+      input.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fim(input.value); };
+      d.oncancel = () => fim(null);
+      document.body.appendChild(d);
+      d.showModal();
+    });
+  }
+  async function senhaCerta(senha) {
+    const enc = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('084fb5f951dba0e441db84257e67619e'), iterations: 310000 }, key, 256);
+    return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('') === '7b2653f54cccbdad17bc5955c43ca7e9980078d8e6c509816f7ed3d85540516a';
+  }
+  window.limparFicha = async () => {
+    if (window.CURRENT_ROLE !== 'master') return;
+    const slot = window.CHAR_SLOT, suf = slotSuffix();
+    const senha = await pedirSenha(`Apagar TUDO da ficha ${slot} de ${playerName}? Não dá para desfazer.`);
+    if (senha === null) return;
+    if (!(await senhaCerta(senha))) return alert('Senha incorreta. Nada foi apagado.');
+    const vazio = { ['ficha' + suf]: null, ['stats' + suf]: null, ['avatar' + suf]: null };
+    if (slot === 3) vazio.avatar3_alt = null;
+    try {
+      await update(ref(db, 'players/' + playerName), vazio);
+      await update(ref(db, 'overlay/visible'), { [playerName + '_' + slot]: false });
+      location.reload();
+    } catch (e) { alert('Não consegui limpar: ' + e.message); }
+  };
+
   onAuthStateChanged(authInst, async (user) => {
     if (!user) { applyRoleUI('guest'); return; }
     try {
@@ -2821,6 +2861,7 @@ function initCalcPanel(cfg){
   <button class="sm-item char-tab" id="char-tab-2" onclick="window.switchChar(2)">Personagem 2</button>
   <button class="sm-item char-tab" id="char-tab-3" onclick="window.switchChar(3)">Personagem 3</button>
   <button class="sm-item char-tab" id="char-tab-4" onclick="window.switchChar(4)">Personagem 4</button>
+  <button class="sm-item" id="btn-limpar-ficha" style="display:none;color:#ff6b6b;" onclick="window.limparFicha()">🗑 Limpar esta ficha</button>
   <button class="sm-item" id="nex-forma-toggle" onclick="window.toggleNexForma()" style="display:none;color:#c88bff;">⇄ Trocar para NEX 50%</button>
 
   <div class="sm-divider"></div>
