@@ -1075,7 +1075,8 @@
   if (!/^[A-Za-z][A-Za-z0-9]{0,19}$/.test(playerName) || playerName === 'Mestre') negarAcesso();
   // players novos: vale qualquer nome que tenha conta criada
   if (!ALLOWED.includes(playerName)) {
-    get(ref(db, 'playerAccounts/' + playerName)).then(s => { if (!s.exists()) negarAcesso(); }).catch(() => {});
+    Promise.all([get(ref(db, 'playerAccounts/' + playerName)), get(ref(db, 'players/' + playerName))])
+      .then(([conta, dados]) => { if (!conta.exists() && !dados.exists()) negarAcesso(); }).catch(() => {});
   }
 
   window.PLAYER_NAME = playerName;
