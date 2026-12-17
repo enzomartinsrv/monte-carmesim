@@ -1072,8 +1072,8 @@
       </div>`;
     throw new Error('Acesso negado');
   };
-  if (!/^[A-Za-z][A-Za-z0-9]{0,19}$/.test(playerName) || playerName === 'Mestre') negarAcesso();
-  // players novos: vale qualquer nome que tenha conta criada
+  if (!playerName || !/^[A-Za-z][A-Za-z0-9]{0,19}$/.test(playerName) || playerName === 'Mestre') negarAcesso();
+  // players novos: vale qualquer nome que tenha conta criada ou dados
   if (!ALLOWED.includes(playerName)) {
     Promise.all([get(ref(db, 'playerAccounts/' + playerName)), get(ref(db, 'players/' + playerName))])
       .then(([conta, dados]) => { if (!conta.exists() && !dados.exists()) negarAcesso(); }).catch(() => {});
@@ -1121,8 +1121,8 @@
   async function senhaCerta(senha) {
     const enc = new TextEncoder();
     const key = await crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('084fb5f951dba0e441db84257e67619e'), iterations: 310000 }, key, 256);
-    return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('') === '7b2653f54cccbdad17bc5955c43ca7e9980078d8e6c509816f7ed3d85540516a';
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('5cfefa16cf2547b827b748a122402e08'), iterations: 310000 }, key, 256);
+    return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('') === '735669f097d646327c934cb892960143b3d09ec801c705ac9c61d1aaa8eddc32';
   }
   window.limparFicha = async () => {
     if (window.CURRENT_ROLE !== 'master') return;
