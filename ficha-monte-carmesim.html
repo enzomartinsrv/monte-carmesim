@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
+<script>addEventListener("error",e=>mostraErro(e.message+" (linha "+e.lineno+")"));addEventListener("unhandledrejection",e=>mostraErro(String(e.reason&&e.reason.stack||e.reason)));function mostraErro(t){let b=document.getElementById("erro-teste");if(!b){b=document.createElement("pre");b.id="erro-teste";b.style.cssText="position:fixed;left:0;right:0;bottom:0;max-height:40vh;overflow:auto;background:#b00020;color:#fff;padding:8px;margin:0;z-index:99999;white-space:pre-wrap;font-size:12px";document.documentElement.appendChild(b)}b.textContent+=t+"\n"}</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Ficha de Agente — Sobrevivendo ao Horror</title>
@@ -1072,8 +1073,8 @@
       </div>`;
     throw new Error('Acesso negado');
   };
-  if (!playerName || !/^[A-Za-z][A-Za-z0-9]{0,19}$/.test(playerName) || playerName === 'Mestre') negarAcesso();
-  // players novos: vale qualquer nome que tenha conta criada ou dados
+  if (!/^[A-Za-z][A-Za-z0-9]{0,19}$/.test(playerName) || playerName === 'Mestre') negarAcesso();
+  // players novos: vale qualquer nome que tenha conta criada
   if (!ALLOWED.includes(playerName)) {
     Promise.all([get(ref(db, 'playerAccounts/' + playerName)), get(ref(db, 'players/' + playerName))])
       .then(([conta, dados]) => { if (!conta.exists() && !dados.exists()) negarAcesso(); }).catch(() => {});
@@ -1121,8 +1122,8 @@
   async function senhaCerta(senha) {
     const enc = new TextEncoder();
     const key = await crypto.subtle.importKey('raw', enc.encode(senha), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('5cfefa16cf2547b827b748a122402e08'), iterations: 310000 }, key, 256);
-    return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('') === '735669f097d646327c934cb892960143b3d09ec801c705ac9c61d1aaa8eddc32';
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('084fb5f951dba0e441db84257e67619e'), iterations: 310000 }, key, 256);
+    return [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('') === '7b2653f54cccbdad17bc5955c43ca7e9980078d8e6c509816f7ed3d85540516a';
   }
   window.limparFicha = async () => {
     if (window.CURRENT_ROLE !== 'master') return;
@@ -1238,7 +1239,22 @@
   function habEnsure(total) {
     while (habRows().length < total) habMakeRow(habRows().length);
   }
+  function invMake(n) {
+    const cols = document.querySelectorAll('.inv-grid > div');
+    const novo = cols[0].querySelector('.inv-item').cloneNode(true);
+    novo.dataset.extra = '1';
+    novo.querySelectorAll('[data-save]').forEach(el => {
+      el.dataset.save = el.dataset.save.replace(/inv_\d+_/, `inv_${n}_`);
+      el.value = ''; el.removeAttribute('oninput');
+      el.addEventListener('input', () => schedSave()); el.addEventListener('change', () => saveAll());
+    });
+    cols[n % 2].appendChild(novo);
+  }
+  const invTotal = () => document.querySelectorAll('.inv-grid .inv-item').length;
+  function invEnsure(total) { while (invTotal() < total) invMake(invTotal()); }
+  window.invAddRow = () => { invMake(invTotal()); schedSave(); };
   function habReset() {
+    document.querySelectorAll('.inv-item[data-extra]').forEach(r => r.remove());
     habRows().slice(HAB_BASE).forEach(r => r.remove());
   }
 
@@ -1285,6 +1301,9 @@
         let habMax = HAB_BASE - 1;
         Object.keys(saved.inputs).forEach(k => { const m = k.match(/^hab_(\d+)_/); if (m) habMax = Math.max(habMax, +m[1]); });
         habEnsure(habMax + 1);
+        let invMax = -1;
+        Object.keys(saved.inputs).forEach(k => { const m = k.match(/^inv_(\d+)_/); if (m) invMax = Math.max(invMax, +m[1]); });
+        invEnsure(invMax + 1);
         Object.entries(saved.inputs).forEach(([key, val]) => {
           const el = document.querySelector(`[data-save="${key}"]`);
           if (el) el.value = val;
@@ -3263,6 +3282,7 @@ function initCalcPanel(cfg){
     <div class="def-item"><div class="def-label">Deslocamento</div><div class="def-val" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">9m</div></div>
     <div class="def-item"><div class="def-label">DT Rituais</div><div class="def-val" contenteditable="true" style="color:#1a0a00;outline:none;"></div></div>
   </div>
+  <div id="def_origem" style="font-size:8px;color:var(--ash);margin:0 0 2mm;"></div>
   <div class="defense-grid" id="calc-grid" style="margin-bottom:1mm;">
     <div class="def-item"><div class="def-label">Teste de ritual <span style="font-size:5.5px;color:var(--ash);">(15+PE · 1º círc.)</span></div><div class="def-val" id="cg_ritual" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">16</div></div>
     <div class="def-item"><div class="def-label">Bloqueio <span style="font-size:5.5px;color:var(--ash);">(−Fortitude)</span></div><div class="def-val" id="cg_bloq" style="color:#1a0a00;font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;">—</div></div>
@@ -4312,7 +4332,7 @@ LIMITE CRÉD ░░░░
     recalcAll();
   };
 
-  function onOrigemChange() {
+  window.onOrigemChange = onOrigemChange; function onOrigemChange() {
     const v = document.getElementById('origemSelect').value;
     const panel = document.getElementById('customOrigemPanel');
     if (panel) panel.style.display = (v === 'custom') ? 'block' : 'none';
@@ -4392,6 +4412,10 @@ LIMITE CRÉD ░░░░
       }
     }
 
+    const ox = window.origemEfeito ? window.origemEfeito(origem, nexLvl) : null;
+    if (ox) { pvOrigemBonus += ox.pv || 0; peOrigemBonus += ox.pe || 0; sanOrigemBonus += ox.san || 0; }
+    const px = window.poderesEfeito ? window.poderesEfeito(nexLvl) : null;
+    if (px) { pvOrigemBonus += px.pv; peOrigemBonus += px.pe; }
     // PV: base+VIG + (perNex+VIG)*extras + origemBonus + manualBonus
     const pvManual = parseInt(document.getElementById('pv_manual_bonus')?.value) || 0;
     const pvFinal = Math.max(1,
@@ -4458,7 +4482,10 @@ LIMITE CRÉD ░░░░
     // Defesa: 10 + AGI
     const defBase = 10 + agi;
     const defBonus = parseInt(document.getElementById('def_bonus').value) || 0;
-    const defTotal = defBase + defBonus;
+    const defEq = window.defEquip ? window.defEquip() : { v: 0, partes: [] };
+    const defTotal = defBase + defBonus + defEq.v + (ox && ox.def ? ox.def : 0) + (px ? px.def : 0);
+    const defOrigemEl = document.getElementById("def_origem");
+    if (defOrigemEl) defOrigemEl.textContent = [`10 base`, `${agi} AGI`, ...defEq.partes, ox && ox.def ? `${ox.def} origem` : '', px && px.def ? `${px.def} poderes` : '', defBonus ? `${defBonus} bônus manual` : ''].filter(Boolean).join(' + ') + (defEq.extra || '');
 
     // Update DOM
     document.getElementById('pv_max').textContent = pvFinal;
@@ -4650,5 +4677,658 @@ LIMITE CRÉD ░░░░
 })();
 </script>
 
+<script>
+// ── Catálogo de rituais (Livro Básico e Sobrevivendo ao Horror) ──
+(function(){
+  const R = [["Amaldiçoar Arma","Conhecimento/Energia/Morte/Sangue",1,"LB",132,"Execução: padrão · Alcance: toque · Alvo: 1 arma corpo a corpo ou pacote de munição · Duração: cena"],["Amaldiçoar Tecnologia","Energia",1,"LB",132,"Execução: padrão · Alcance: toque · Alvo: 1 acessório ou arma de fogo · Duração: cena"],["Apagar as Luzes","Morte",1,"SaH",51,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: instantânea"],["Arma Atroz","Sangue",1,"LB",133,"Execução: padrão · Alcance: toque · Alvo: 1 arma corpo a corpo · Duração: sustentada"],["Armadura de Sangue","Sangue",1,"LB",133,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Cicatrização","Morte",1,"LB",134,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: instantânea"],["Cinerária","Medo",1,"LB",134,"Execução: padrão · Alcance: curto · Área: nuvem de 6m de raio · Duração: cena"],["Coincidência Forçada","Energia",1,"LB",134,"Execução: padrão · Alcance: curto · Alvos: 1 ser · Duração: cena"],["Compreensão Paranormal","Conhecimento",1,"LB",134,"Execução: padrão · Alcance: toque · Alvo: 1 ser ou objeto · Duração: cena · Resistência: Vontade anula"],["Consumir Manancial","Morte",1,"LB",135,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: instantânea"],["Corpo Adaptado","Sangue",1,"LB",136,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa ou animal · Duração: cena"],["Decadência","Morte",1,"LB",137,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: instantânea · Resistência: Fortitude reduz à metade"],["Definhar","Morte",1,"LB",137,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: cena"],["Desfazer Sinapses","Conhecimento",1,"SaH",54,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: instantânea · Resistência: Vontade parcial"],["Distorcer Aparência","Sangue",1,"LB",138,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Eletrocussão","Energia",1,"LB",139,"Execução: padrão · Alcance: curto · Alvo: 1 ser ou objeto · Duração: instantânea · Resistência: Fortitude parcial"],["Embaralhar","Energia",1,"LB",139,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Enfeitiçar","Conhecimento",1,"LB",139,"Execução: padrão · Alcance: curto · Alvo: 1 pessoa · Duração: cena · Resistência: Vontade anula"],["Esfolar","Sangue",1,"SaH",49,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: instantânea · Resistência: Reflexos parcial"],["Espirais da Perdição","Morte",1,"LB",140,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: cena"],["Fortalecimento Sensorial","Sangue",1,"LB",141,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Luz","Energia",1,"LB",143,"Execução: padrão · Alcance: curto · Alvo: 1 objeto · Duração: cena"],["Nuvem de Cinzas","Morte",1,"LB",144,"Execução: padrão · Alcance: curto · Efeito: nuvem com 6m de raio e 6m de altura · Duração: cena"],["Ouvir os Sussurros","Conhecimento",1,"LB",145,"Execução: completa · Alcance: pessoal · Alvo: você · Duração: instantânea"],["Overclock","Energia",1,"SaH",56,"Execução: reação · Alcance: pessoal · Alvo: você · Duração: instantânea"],["Perturbação","Conhecimento",1,"LB",145,"Execução: padrão · Alcance: curto · Alvo: 1 pessoa · Duração: 1 rodada · Resistência: Vontade (anula"],["Polarização Caótica","Energia",1,"LB",146,"Execução: padrão · Alcance: curto · Alvo: você · Duração: sustentada"],["Tecer Ilusão","Conhecimento",1,"LB",148,"Execução: padrão · Alcance: médio · Efeito: ilusão que se estende a até 4 cubos de 1,5m · Duração: cena"],["Terceiro Olho","Conhecimento",1,"LB",149,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Ódio Incontrolável","Sangue",1,"LB",144,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa · Duração: cena"],["Aprimorar Físico","Sangue",2,"LB",133,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: cena"],["Aprimorar Mente","Conhecimento",2,"LB",133,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: cena"],["Aurora da Verdade","Conhecimento",2,"SaH",54,"Execução: padrão · Alcance: curto · Área: esfera de 3m de raio · Duração: sustentada · Resistência: Vontade parcial"],["Chamas do Caos","Energia",2,"LB",134,"Execução: padrão · Alcance: curto · Alvo: veja texto · Duração: cena"],["Contenção Fantasmagórica","Energia",2,"LB",135,"Execução: padrão · Alcance: médio · Alvo: 1 ser · Duração: cena · Resistência: Reflexos anula"],["Desacelerar Impacto","Morte",2,"LB",137,"Execução: reação · Alcance: curto · Alvos: 1 ser ou objetos somando até 10 espaços · Duração: até chegar ao solo ou cena"],["Descarnar","Sangue",2,"LB",137,"Execução: padrão · Alcance: toque · Alvos: 1 ser · Duração: instantânea · Resistência: Fortitude parcial"],["Detecção de Ameaças","Conhecimento",2,"LB",138,"Execução: padrão · Alcance: pessoal · Área: esfera de 18m de raio · Duração: cena"],["Dissonância Acústica","Energia",2,"LB",138,"Execução: padrão · Alcance: médio · Área: esfera com 6m de raio · Duração: sustentada"],["Eco Espiral","Morte",2,"LB",139,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: 2 rodadas · Resistência: Fortitude reduz à metade"],["Esconder dos Olhos","Conhecimento",2,"LB",140,"Execução: livre · Alcance: pessoal · Alvo: você · Duração: 1 rodada"],["Flagelo de Sangue","Sangue",2,"LB",141,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa · Duração: cena · Resistência: Fortitude parcial"],["Hemofagia","Sangue",2,"LB",141,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: instantânea · Resistência: Fortitude reduz à metade"],["Invadir Mente","Conhecimento",2,"LB",142,"Execução: padrão · Alcance: médio ou toque · Alvo: 1 ser ou 2 pessoas voluntárias · Resistência: Vontade parcial ou nenhuma · Duração: instantânea ou 1 dia"],["Localização","Conhecimento",2,"LB",143,"Execução: padrão · Alcance: pessoal · Área: círculo com 90m de raio · Duração: cena"],["Língua Morta","Morte",2,"SaH",52,"Execução: padrão · Alcance: toque · Alvo: 1 cadáver · Duração: sustentada"],["Miasma Entrópico","Morte",2,"LB",144,"Execução: padrão · Alcance: médio · Área: nuvem com 6m de raio · Resistência: Fortitude parcial · Duração: instantânea"],["Paradoxo","Morte",2,"LB",145,"Execução: padrão · Alcance: médio · Área: esfera com 6m de raio · Resistência: Fortitude reduz à metade · Duração: instantânea"],["Proteção contra Rituais","Medo",2,"LB",147,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: cena"],["Rejeitar Névoa","Medo",2,"LB",147,"Execução: padrão · Alcance: curto · Área: nuvem de 6m de raio · Duração: cena"],["Sede de Adrenalina","Sangue",2,"SaH",50,"Execução: reação · Alcance: pessoal · Alvo: você · Duração: instantânea"],["Sopro do Caos","Energia",2,"LB",148,"Execução: padrão · Alcance: médio · Área: varia · Resistência: veja texto · Duração: sustentada"],["Tela de Ruído","Energia",2,"LB",149,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Transfusão Vital","Sangue",2,"LB",150,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: instantânea"],["Tremeluzir","Energia",2,"SaH",56,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: sustentada"],["Velocidade Mortal","Morte",2,"LB",150,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: sustentada"],["Alterar Memória","Conhecimento",3,"LB",132,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa · Duração: instantânea · Resistência: Vontade anula"],["Contato Paranormal","Conhecimento",3,"LB",135,"Execução: completa · Alcance: pessoal · Alvo: você · Duração: 1 dia"],["Convocação Instantânea","Energia",3,"LB",136,"Execução: padrão · Alcance: ilimitado · Alvo: 1 objeto de até 2 espaços · Resistência: Vontade anula · Duração: instantânea"],["Dissipar Ritual","Medo",3,"LB",138,"Execução: padrão · Alcance: médio · Alvo: ou · Área: 1 ser ou objeto, ou esfera com 3m de raio · Duração: instantânea"],["Fedor Pútrido","Morte",3,"SaH",53,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: sustentada"],["Ferver Sangue","Sangue",3,"LB",140,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: sustentada · Resistência: Fortitude parcial"],["Forma Monstruosa","Sangue",3,"LB",141,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Mergulho Mental","Conhecimento",3,"LB",144,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa · Resistência: Vontade parcial · Duração: sustentada"],["Milagre Ionizante","Energia",3,"SaH",57,"Execução: completa · Alcance: toque · Alvo: 1 ser · Duração: instantânea"],["Mutar","Energia",3,"SaH",57,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Odor da Caçada","Sangue",3,"SaH",50,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Poeira da Podridão","Morte",3,"LB",146,"Execução: padrão · Alcance: médio · Área: nuvem com 6m de raio · Resistência: Fortitude (veja texto · Duração: sustentada"],["Purgatório","Sangue",3,"LB",147,"Execução: padrão · Alcance: curto · Alvo: área de 6m de raio · Duração: sustentada · Resistência: Fortitude parcial"],["Relembrar Fragmento","Conhecimento",3,"SaH",55,"Execução: padrão · Alcance: toque · Alvo: 1 objeto · Duração: instantânea"],["Salto Fantasma","Energia",3,"LB",147,"Execução: padrão · Alcance: médio · Alvo: você · Duração: instantânea"],["Tentáculos de Lodo","Morte",3,"LB",149,"Execução: padrão · Alcance: médio · Área: círculo com 6m de raio · Duração: cena"],["Transfigurar Terra","Energia",3,"LB",150,"Execução: padrão · Alcance: longo · Área: 9 cubos com 1,5m de lado · Duração: instantânea · Resistência: veja texto"],["Transfigurar Água","Energia",3,"LB",150,"Execução: padrão · Alcance: longo · Área: esfera com 30m de raio · Resistência: veja texto · Duração: cena"],["Vidência","Conhecimento",3,"LB",151,"Execução: completa · Alcance: ilimitado · Alvo: 1 ser · Duração: 5 rodadas · Resistência: Vontade anula"],["Vomitar Pestes","Sangue",3,"LB",151,"Execução: padrão · Alcance: médio · Efeito: 1 enxame Grande (quadrado de 3m) · Duração: sustentada"],["Zerar Entropia","Morte",3,"LB",151,"Execução: padrão · Alcance: curto · Alvo: 1 pessoa · Duração: cena · Resistência: Vontade parcial"],["Âncora Temporal","Morte",3,"LB",132,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: cena · Resistência: Vontade parcial"],["Alterar Destino","Energia",4,"LB",132,"Execução: reação · Alcance: pessoal · Alvo: você · Duração: instantânea"],["Canalizar o Medo","Medo",4,"LB",133,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa · Duração: permanente"],["Capturar o Coração","Sangue",4,"LB",133,"Execução: padrão · Alcance: curto · Alvo: 1 pessoa · Duração: cena · Resistência: Vontade parcial"],["Conhecendo o Medo","Medo",4,"LB",135,"Execução: padrão · Alcance: toque · Alvo: 1 pessoa · Duração: cena · Resistência: Vontade parcial"],["Controle Mental","Conhecimento",4,"LB",136,"Execução: padrão · Alcance: médio · Alvo: 1 pessoa ou animal · Resistência: Vontade parcial · Duração: sustentada"],["Convocar o Algoz","Morte",4,"LB",136,"Execução: padrão · Alcance: 1,5m · Alvo: 1 pessoa · Duração: sustentada · Resistência: Vontade parcial"],["Deflagração de Energia","Energia",4,"LB",137,"Execução: completa · Alcance: pessoal · Área: explosão de 15m de raio · Resistência: Fortitude parcial"],["Distorção Temporal","Morte",4,"LB",138,"Execução: padrão · Alcance: pessoal · Alvo: veja texto · Duração: veja texto"],["Fim Inevitável","Morte",4,"LB",140,"Execução: completa · Alcance: extremo · Efeito: buraco negro com 1,5m de diâmetro · Duração: 4 rodadas · Resistência: Fortitude parcial"],["Inexistir","Conhecimento",4,"LB",142,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: instantânea · Resistência: Vontade parcial"],["Invólucro de Carne","Sangue",4,"LB",142,"Execução: padrão · Alcance: curto · Efeito: 1 clone seu · Duração: cena"],["Lâmina do Medo","Medo",4,"LB",143,"Execução: padrão · Alcance: toque · Alvo: 1 ser · Duração: instantânea · Resistência: Fortitude parcial"],["Martírio de Sangue","Sangue",4,"SaH",51,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: veja texto"],["Medo Tangível","Medo",4,"LB",143,"Execução: padrão · Alcance: pessoal · Alvo: você · Duração: cena"],["Possessão","Conhecimento",4,"LB",146,"Execução: padrão · Alcance: longo · Alvo: 1 pessoa viva ou morta · Duração: 1 dia · Resistência: Vontade anula"],["Presença do Medo","Medo",4,"LB",147,"Execução: padrão · Alcance: pessoal · Área: emanação de 9m de raio · Duração: sustentada"],["Pronunciar Sigilo","Conhecimento",4,"SaH",55,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Duração: instantânea · Resistência: Vontade parcial"],["Singularidade Temporal","Morte",4,"SaH",53,"Execução: padrão · Alcance: curto · Alvo: 1 objeto Médio · Duração: instantânea · Resistência: veja texto"],["Teletransporte","Energia",4,"LB",149,"Execução: padrão · Alcance: toque · Alvo: até 5 seres voluntários · Duração: instantânea"],["Vínculo de Sangue","Sangue",4,"LB",151,"Execução: padrão · Alcance: curto · Alvo: 1 ser · Resistência: Fortitude anula · Duração: cena"]], PE = {1:1,2:3,3:6,4:10};
+  const semAcento = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const area = document.getElementById('hab-area');
+  if (!area) return;
+  const abrir = document.createElement('button');
+  abrir.type = 'button'; abrir.className = 'hab-add'; abrir.textContent = '📖 Catálogo de rituais';
+  area.before(abrir);
+  const COR = {Sangue:'var(--el-Sangue)',Morte:'var(--el-Morte)',Energia:'var(--el-Energia)',Conhecimento:'var(--el-Conhecimento)',Medo:'var(--el-Medo)'};
+  const LADOS = {Sangue:3,Morte:6,Energia:5,Conhecimento:4,Medo:8};
+  const cor = e => COR[e.split('/')[0]] || '#6c5ce7';
+  const SIGNOS = {"Sangue":"M244.188 21.97C347.89 119.18 428.1 216.274 494.717 304.06V191.656c-7.062-6.39-14.155-12.677-21.343-18.844 2.986-3.465 4.813-7.972 4.813-12.906 0-10.927-8.855-19.78-19.782-19.78-6.285 0-11.875 2.96-15.5 7.53-43.25-34.448-88.287-64.956-134-91.312 1.006-2.025 1.594-4.274 1.594-6.688 0-8.35-6.773-15.125-15.125-15.125-5.416 0-10.142 2.848-12.813 7.126-12.764-6.883-25.567-13.452-38.375-19.687zM104.625 40.093c5.11 5.177 10.18 10.36 15.22 15.593-4.225 1.173-7.38 4.29-8.345 9-1.812 8.844 4.727 19.92 14.625 24.72 3.642 1.766 7.237 2.42 10.406 2.124-2.535 4.11-4 8.974-4 14.157 0 14.89 12.05 26.938 26.94 26.938 8.68 0 16.41-4.097 21.343-10.47 88.686 101.2 165.598 208.4 235.156 306.72-7.4 6.047-12.126 15.23-12.126 25.53 0 18.213 14.756 32.97 32.97 32.97 6.274 0 12.13-1.77 17.123-4.813 3.086 4.354 6.193 8.76 9.25 13.063h31.532V381.28c-41.357-69.223-154.77-193.34-184.533-213.31 24.14 33.4 45.1 64.336 64.813 94.03-87.49-95.75-183.443-179.588-270.375-221.906zm-28.22 15.25c-1.868.086-3.736.548-5.53 1.406-7.176 3.433-10.214 12.042-6.78 19.22 3.432 7.175 12.04 10.213 19.218 6.78 7.176-3.433 10.214-12.042 6.78-19.22-2.574-5.38-8.08-8.445-13.687-8.186zm355.75 20.375c-1.454.05-2.858.357-4.155.968-6.918 3.256-8.265 13.625-3 23.156 5.265 9.53 15.144 14.632 22.063 11.375 6.918-3.258 8.264-13.627 3-23.157-4.278-7.744-11.6-12.56-17.907-12.344zm-151.124 35.25c-1.983.123-3.845.72-5.436 1.78-6.366 4.236-6.168 14.688.437 23.344 6.607 8.655 17.104 12.236 23.47 8 6.366-4.236 6.168-14.688-.438-23.344-4.954-6.492-12.078-10.155-18.03-9.78zM25.19 149.28c91.018 100.043 158.696 190.397 212 271.595-8.48-1.364-18.445 4.948-20.25 13.594-6.22 29.777 12.896 53.913 47.593 61.155H390.19c-97.972-139.74-234.782-282.95-365-346.344zm30.03 101.845c-3.807.078-7.195 1.333-9.406 3.844-5.052 5.738-2.15 15.785 6.47 22.436 8.62 6.65 19.697 7.396 24.75 1.656 5.052-5.74 2.182-15.786-6.438-22.437-4.85-3.74-10.48-5.6-15.375-5.5zm47.188 38.125c-14.89 0-26.937 12.048-26.937 26.938 0 14.89 12.047 26.968 26.936 26.968 14.89 0 26.97-12.08 26.97-26.97 0-14.888-12.08-26.936-26.97-26.936zm79.72 103.47c-10.928 0-19.782 8.853-19.782 19.78 0 10.927 8.854 19.78 19.78 19.78 10.928 0 19.782-8.853 19.782-19.78 0-10.927-8.854-19.78-19.78-19.78z","Morte":"M255.997 16.004c-120 0-239.997 60-239.997 149.998C16 226.002 61 256 61 316c0 45-15 45-15 75 0 14.998 48.01 32.002 89.998 44.998v60h239.997v-60s90.567-27.957 90-45c-.933-27.947-15-30-15-74.998 0-30 45.642-91.42 44.998-149.998 0-90-119.998-149.998-239.996-149.998zm-90 179.997c33.137 0 60 26.864 60 60 0 33.136-26.863 60-60 60C132.863 316 106 289.136 106 256c0-33.136 26.862-60 59.998-60zm179.998 0c33.136 0 60 26.864 60 60 0 33.136-26.864 60-60 60-33.136 0-60-26.864-60-60 0-33.136 26.864-60 60-60zm-89.998 105c15 0 45 60 45 75 0 29.998 0 29.998-15 29.998h-60c-15 0-15 0-15-30 0-15 30-74.998 45-74.998z","Energia":"M386.97 17.688c-.678 24.347-8.144 49.282-22.19 71.843-37.465 60.192-112.748 86.84-181.874 69.907 5.208-2.31 10.233-4.83 15.03-7.593 39.057-22.5 57.284-55.454 54.314-91.688-7.388 21.814-24.62 41.314-50.22 56.063-48.047 27.68-118.01 31.687-187.468 16.936v37.375c41.04 8.176 82.086 9.6 118.563 3.47.365.25.726.503 1.094.75l.093-.03 3.28 2.124c32.687 21.385 79.955 25.336 123.75 16.28 43.797-9.054 83.514-31.274 101.126-57.343l4-5.905 6.75 2.28c39.1 13.354 75.938 17.096 119.06 14.94.718-.056 1.442-.098 2.158-.157v-39.125c-36.865 3.595-75.212.762-111.407-9.032 9.5-26.66 10.5-54.67 3.94-81.093zM323.75 191.28c-17.796 9.052-37.843 15.86-58.625 20.157-31.336 6.48-64.594 7.087-94.688-.53L251.28 305l-93.06 20.375L457.874 495.97 348.53 319.936l58.064-14.968-82.844-113.69z","Conhecimento":"M251.828 15.982l-29.2 136.08-56.74-75.652 7.78 90.4-49.154-24.68 22.19 49.643-67.16-13.433 57.817 70.668-55.48-10.514 35.634 26.608c29.894.77 62.017-2.565 90.597 4.35 18.697 4.522 36.167 14.302 48.255 32.74.414.632.82 1.274 1.22 1.923.402-.65.806-1.29 1.22-1.922 12.088-18.44 29.558-28.22 48.254-32.742 27.64-6.685 58.596-3.782 87.643-4.28l35.25-26.676-42.05 8.178 41.468-80.596-59.507 19.852 19.092-77.352-57.234 59.867 6.055-109.607-46.232 97.31-39.715-140.164zM92.236 281.787L50.27 311.02l207.343 72.68L464.95 310.67l-40.99-28.88c-42.595 7.18-92.04-5.54-126.02 10.345l-.116.05-.013.008c-5.226 2.37-9.962 5.418-14.255 9.382-7.564 6.774-13.817 16.048-18.36 28.694l-7.777 13.763-7.158-12.67c-5.434-15.833-13.453-26.5-23.324-33.637-.157-.114-.316-.22-.473-.332-.63-.446-1.267-.883-1.912-1.302-33.565-21.772-86.63-6.6-132.314-14.3zm-64.26 41.3L21.81 340.73l190.67 66.674v17.817h91.55v-18.687h-.055L492.15 340.73l-6.168-17.642-205.658 71.918 4.03 11.527h-54.75l4.03-11.527-205.657-71.918z","Medo":"M272.375 17.75c-3.073.063-6.2.27-9.344.594l-.467.062c-50.047 5.388-85.223 42.445-81.25 80.875 2.455 23.772 18.7 43.2 43.312 54.095l1.97.875 1.374 1.625 16.81 19.813 71.75-5.72 8.376-22.905 1-2.72 2.344-1.655c21.862-15.694 33.8-38.044 31.344-61.813-3.736-36.142-41.12-64.063-87.22-63.125zm46.5 48.656c13.252 0 24 10.717 24 23.97 0 13.25-10.748 24-24 24s-24-10.75-24-24c0-13.253 10.748-23.97 24-23.97zm-86.47 9.5c13.253 0 24 10.717 24 23.97 0 13.25-10.747 24-24 24-13.25 0-24-10.75-24-24 0-13.253 10.75-23.97 24-23.97zm41.407 35.438l23.907 38.875-41.5 3.06 17.592-41.936zm-164.468 7.22c-53.418-.164-65.813 17.017-89.844 27.342 7.457 62.138 33.86 128.37 17.5 232.438 19.145-14.237 59.438-96.563 59.438-96.563l-7.626 82.064 51.313-92 4.906 45.78 28.845-45.187c-1.093 24.925-4.462 51.423-21.25 74.782C114.293 400.553 99.5 477.06 99.5 477.06l46.72-50.5-20.44 66.844c37.762-30.703 55.564-65.578 66.907-102.187l6.5 101.03 26.594-60.156L261 491.656c-.13-24.413-3.5-47.555 5.75-70.094 8.515 29.13 55.87 51.816 80.406 42.657-40.048-39.82-69.453-161.727 9.906-204.408 2.53 22.436-3.683 44.846-18.843 67.282 26.68-11.406 44.907-27.785 54.78-50.688l-9.97 114.813c23.782-37.54 43.916-82.23 45.22-114.19 10.45 28.937 8.05 75.348 5.375 110.283 50.06-53.433 50.658-106.84 53.813-220.375-33.91-26.452-73.682-40.823-117.844-43.907-6.46 12.55-16.095 23.77-28 32.845l-9.563 26.156-.874 2.376 2.72 32.28-18.626 1.564-2.47-29.22-21.03 1.69 2.53 30.218-18.592 1.562-2.563-30.313-18.906 1.5 2.593 30.782-18.594 1.56-2.75-32.468-1.845-2.156-18.72-22.03c-20.886-9.807-37.6-25.673-46.218-45.5-24.256-3.692-43.582-5.266-59.343-5.314z"};
+  const selo = e => `<svg class="selo" viewBox="0 0 512 512" style="fill:${cor(e)};padding:4px"><path d="${SIGNOS[e.split('/')[0]] || SIGNOS.Medo}"/></svg>`;
+  const tags = a => a.map(t => `<span class="tag">${t}</span>`).join('');
+  const css = document.createElement('style');
+  css.textContent = `
+  body{--rc-texto:#1a1208;--rc-suave:#6b5e50;--rc-painel:#f7f3ed;--rc-item:#ffffff;--rc-botao:#ffffff;--rc-fundo:#efe9df;--rc-borda:#d5cabb;--rc-marcado:#e3defc;--rc-destaque:#1f10ad;--el-Sangue:#b3123f;--el-Morte:#4b4b57;--el-Energia:#6a2fd0;--el-Conhecimento:#8a6500;--el-Medo:#0b7a58}
+  body.dark-mode{--rc-texto:#ece9f5;--rc-suave:#a29fbe;--rc-painel:#161619;--rc-item:#1f1e26;--rc-botao:#24232d;--rc-fundo:#101013;--rc-borda:#38364a;--rc-marcado:#2c2560;--rc-destaque:#6c55e8;--el-Sangue:#ff4d7d;--el-Morte:#b4b4c2;--el-Energia:#a985ff;--el-Conhecimento:#f2c94c;--el-Medo:#5ee6a8}
+  dialog.cat{position:fixed;inset:0;margin:auto;width:min(1180px,96vw);height:min(760px,92vh);padding:0;border:0;background:transparent;color:var(--rc-texto);font:14px/1.45 system-ui,sans-serif;overflow:visible}
+  dialog.cat::backdrop{background:rgba(6,5,14,.78);backdrop-filter:blur(3px)}
+  .cat *{box-sizing:border-box;letter-spacing:normal;text-transform:none}
+  .cat .grade{display:grid;grid-template-columns:200px 1fr 340px;gap:12px;height:100%}
+  .cat .col{background:var(--rc-painel);border:1px solid var(--rc-borda);border-radius:14px;padding:14px;overflow:auto;min-height:0}
+  .cat button{font:inherit;color:inherit;cursor:pointer;background:var(--rc-botao);border:1px solid var(--rc-borda);border-radius:8px;padding:6px 10px;margin:0}
+  .cat button.on{border-color:var(--rc-destaque);background:var(--rc-marcado)}
+  .cat h4{margin:14px 0 6px;font-size:11px;color:var(--rc-suave)}
+  .cat .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .cat .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+  .cat input{width:100%;font:inherit;color:var(--rc-texto);background:var(--rc-fundo);border:1px solid var(--rc-borda);border-radius:10px;padding:11px 14px;margin:10px 0}
+  .cat .item{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:8px;padding:12px;background:linear-gradient(100deg,color-mix(in srgb,var(--c) 18%,var(--rc-item)),var(--rc-item) 60%)}
+  .cat .item.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+  .cat .selo{width:44px;height:44px;flex:none}
+  .cat .tag,.rit-card .tag{display:inline-block;font-size:11px;background:var(--rc-fundo);border:1px solid var(--rc-borda);border-radius:6px;padding:2px 7px;margin:4px 4px 0 0}
+  .cat .det{display:flex;flex-direction:column;gap:10px;min-height:0}
+  .cat .det .col{flex:1;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 30%,var(--rc-painel)),var(--rc-painel) 55%)}
+  .cat .det .selo{display:block;width:120px;height:120px;margin:6px auto 14px}
+  .cat h3{margin:0 0 8px;font-size:22px}
+  .cat .add{color:#fff;background:var(--rc-destaque);border:0;padding:13px;font-weight:700}
+  .cat .grade>*,.cat .item>span{min-width:0}.cat .col{overflow-x:hidden}@media(min-width:801px) and (max-width:1050px){.cat .grade{grid-template-columns:160px minmax(0,1fr) minmax(0,1fr)}.cat .item .selo{width:34px;height:34px}}
+  @media(max-width:800px){.cat{overflow:auto}.cat .grade{display:flex;flex-direction:column}.cat .col{flex:none;max-height:40vh}}`;
+  document.head.appendChild(css);
+  const d = document.createElement('dialog'); d.className = 'cat';
+  d.innerHTML = '<div class="grade"><div class="col filtros"></div><div class="col"><div class="chips livros"></div><input placeholder="Buscar ritual..."><div class="lista"></div></div><div class="det"><div class="col"></div><button type="button" class="add">＋ Adicionar à ficha</button></div></div>';
+  document.body.appendChild(d);
+  setTimeout(() => d.querySelector('.filtros').insertAdjacentHTML('beforeend', '<small style="display:block;margin-top:14px;opacity:.6">Ícones: game-icons.net (delapouite, john-colburn, lorc, sbed, skoll), CC BY 3.0</small>'), 0);
+  const pega = s => d.querySelector(s);
+  const q = pega('input'), lista = pega('.lista'), det = pega('.det'), add = pega('.add');
+  const F = {el:'', ci:'', li:''};
+  let atual = null;
+  function chips(onde, chave, opcoes) {
+    opcoes.forEach(([v, rotulo, c]) => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.innerHTML = (c ? `<i class="dot" style="background:${c}"></i>` : '') + rotulo;
+      b.onclick = () => { F[chave] = F[chave] === v ? '' : v; [...onde.children].forEach(x => x.classList.remove('on')); if (F[chave]) b.classList.add('on'); mostrar(); };
+      onde.appendChild(b);
+    });
+  }
+  function grupo(titulo, chave, opcoes) {
+    const h = document.createElement('h4'), g = document.createElement('div');
+    h.textContent = titulo; g.className = 'chips'; pega('.filtros').append(h, g); chips(g, chave, opcoes);
+  }
+  const fechar = document.createElement('button'); fechar.type = 'button'; fechar.textContent = '✕ Fechar'; fechar.onclick = () => d.close();
+  pega('.filtros').appendChild(fechar);
+  grupo('ELEMENTO', 'el', Object.keys(COR).map(e => [e, `${e} ${R.filter(r => r[1].includes(e)).length}`, COR[e]]));
+  grupo('CÍRCULO', 'ci', [1,2,3,4].map(n => [n, `${n}º ${R.filter(r => r[2] === n).length}`]));
+  chips(pega('.livros'), 'li', [['LB','Livro Básico'],['SaH','Sobrevivendo ao Horror']]);
+  d.addEventListener('keydown', e => e.stopPropagation());
+  function adicionar(r) {
+    const linhas = () => [...area.querySelectorAll('.abilities-item')].filter(l => l.querySelector('textarea'));
+    let linha = linhas().find(l => [...l.querySelectorAll('textarea')].every(t => !t.value.trim()));
+    if (!linha) { window.habAddRow(); linha = linhas().pop(); }
+    const v = [`${r[0]} (${r[1]} ${r[2]})`, `${PE[r[2]]} PE`, `${r[3]} ${r[4]}`, r[5]];
+    linha.querySelectorAll('textarea').forEach((t, i) => { t.value = v[i]; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  }
+  function ver(r, item) {
+    atual = r;
+    lista.querySelectorAll('.on').forEach(x => x.classList.remove('on')); item.classList.add('on');
+    det.style.setProperty('--c', cor(r[1]));
+    pega('.det .col').innerHTML = `${selo(r[1])}<h3>${r[0]}</h3><p>${window.ritResumo(r[0])}</p>${tags([r[1], r[2] + 'º círculo', PE[r[2]] + ' PE', r[3] + ' p.' + r[4], ...r[5].split(' · ')])}`;
+    add.textContent = '＋ Adicionar à ficha';
+  }
+  add.onclick = () => { if (atual) { adicionar(atual); add.textContent = '✓ Adicionado'; } };
+  function mostrar() {
+    lista.textContent = ''; atual = null; pega('.det .col').textContent = 'Nenhum ritual encontrado.';
+    R.filter(r => semAcento(r[0]).includes(semAcento(q.value)) && r[1].includes(F.el) && (!F.ci || r[2] === F.ci) && (!F.li || r[3] === F.li)).forEach((r, i) => {
+      const item = document.createElement('button'); item.type = 'button'; item.className = 'item';
+      item.style.setProperty('--c', cor(r[1]));
+      item.innerHTML = `${selo(r[1])}<span><b>${r[0]}</b><br>${tags([r[3], r[1], r[2] + 'º círculo'])}</span>`;
+      item.onclick = () => ver(r, item); lista.appendChild(item);
+      if (!i) ver(r, item);
+    });
+  }
+  q.oninput = mostrar;
+  abrir.onclick = () => { if (document.body.classList.contains('readonly-mode')) return; mostrar(); d.showModal(); };
+  window.ritVisual = { cor, selo, tags };
+})();
+</script>
+<script>
+// ── Cards de rituais (resumos próprios; regra completa no livro) ──
+(function(){
+  const D = {"Amaldiçoar Arma":["Arma ou munição ganha +1d6 do elemento que você escolheu ao aprender.","+2 PE: +2d6. 2º círculo.","+5 PE: +4d6. 3º círculo e afinidade.",["1d6","2d6","4d6"]],"Amaldiçoar Tecnologia":["O item ganha uma modificação à sua escolha.","+2 PE: duas modificações. 2º círculo.","+5 PE: três modificações. 3º círculo e afinidade.",[]],"Arma Atroz":["A arma ganha +2 no ataque e +1 na margem de ameaça.","+2 PE: +5 no ataque. 2º círculo.","+5 PE: +5 no ataque, +2 na margem e no multiplicador. 3º círculo e afinidade.",[]],"Armadura de Sangue":["Carapaça de sangue: +5 em Defesa (não soma com equipamento).","+5 PE: +10 Defesa e RD física 5. 3º círculo.","+9 PE: +15 Defesa e RD física 10. 4º círculo e afinidade.",[]],"Cicatrização":["Cura 3d8+3 PV, mas o alvo envelhece 1 ano.","+2 PE: cura 5d8+5. 2º círculo.","+9 PE: seres escolhidos em alcance curto, cura 7d8+7. 4º círculo e afinidade com Morte.",["3d8+3","5d8+5","7d8+7"]],"Cinerária":["Névoa que dá +5 na DT dos rituais conjurados dentro dela.","+2 PE: rituais na névoa também custam 2 PE a menos.","+5 PE: rituais na névoa também causam dano máximo.",[]],"Coincidência Forçada":["O alvo recebe +2 em testes de perícia.","+2 PE: aliados à escolha. 2º círculo.","+5 PE: aliados à escolha, +5. 3º círculo e afinidade.",[]],"Compreensão Paranormal":["Ao tocar, você entende idiomas humanos, pessoas e sentimentos de animais.","+2 PE: alcance curto, vários alvos. 2º círculo.","+5 PE: você fala, entende e escreve qualquer idioma humano. 3º círculo.",[]],"Consumir Manancial":["Suga vida ao redor e ganha 3d6 PV temporários até o fim da cena.","+2 PE: 6d6 PV temporários. 2º círculo.","+5 PE: 3d6 de Morte em todos num raio de 6m (Fortitude metade); o total vira PV temporário. 3º círculo e afinidade.",["3d6","6d6","3d6"]],"Corpo Adaptado":["Imune a calor e frio extremos, respira na água ou no ar e não sufoca em fumaça.","+2 PE: dura 1 dia.","+5 PE: alcance curto, pessoas ou animais escolhidos.",[]],"Decadência":["2d8+2 de dano de Morte (Fortitude metade).","+2 PE: 3d8+3 sem resistência, junto de um ataque corpo a corpo.","+5 PE: explosão de 6m, 8d8+8. 3º círculo.",["2d8+2","3d8+3","8d8+8"]],"Definhar":["Alvo fica fatigado; se resistir, fica vulnerável.","+2 PE: exausto; se resistir, fatigado. 2º círculo.","+5 PE: como Discente, até 5 seres. 3º círculo e afinidade com Morte.",[]],"Distorcer Aparência":["Muda sua aparência: +10 em disfarce, sem ganhar habilidades.","+2 PE: alcance curto, 1 ser.","+5 PE: seres escolhidos. 3º círculo.",[]],"Eletrocussão":["3d6 de eletricidade e vulnerável por 1 rodada (Fortitude: metade, sem condição). Dobro em eletrônicos.","+2 PE: linha de 30m, 6d6. 2º círculo.","+5 PE: um raio em cada alvo escolhido, 8d6. 3º círculo.",["3d6","6d6","8d6"]],"Embaralhar":["3 cópias suas: +6 na Defesa, perde 2 a cada ataque que erra.","+2 PE: 5 cópias, +10. 2º círculo.","+5 PE: 8 cópias, +16; cópia destruída ofusca o atacante. 3º círculo.",[]],"Enfeitiçar":["Alvo fica prestativo; +10 em Diplomacia com ele. Hostilidade encerra o efeito.","+2 PE: sugere uma ação aceitável, que ele cumpre. 2º círculo.","+5 PE: todos os alvos no alcance. 3º círculo.",[]],"Espirais da Perdição":["Alvo sofre -1 dado nos ataques.","+2 PE: -2 dados. 2º círculo.","+8 PE: -2 dados em seres escolhidos. 3º círculo.",[]],"Fortalecimento Sensorial":["+1 dado em Investigação, Luta, Percepção e Pontaria.","+2 PE: inimigos também sofrem -1 dado para atacar você. 2º círculo.","+5 PE: imune a surpreendido e desprevenido, +10 em Defesa e Reflexos. 4º círculo e afinidade.",[]],"Luz":["Objeto emite luz num raio de 9m.","+2 PE: alcance longo, 4 esferas móveis de luz. 2º círculo.","+5 PE: luz solar; aliados +1 dado em Vontade, inimigos ofuscados. 3º círculo.",[]],"Nuvem de Cinzas":["Fuligem que dá camuflagem (total a partir de 3m).","+2 PE: seres escolhidos enxergam através. 2º círculo.","+5 PE: deslocamento cai para 3m e -2 nos ataques dentro dela. 3º círculo.",[]],"Ódio Incontrolável":["+2 em ataque e dano corpo a corpo e RD física 5; precisa atacar e não se concentra.","+2 PE: um ataque corpo a corpo extra ao agredir.","+5 PE: +5 em ataque e dano, metade do dano físico. 3º círculo e afinidade.",[]],"Ouvir os Sussurros":["Pergunta de sim ou não sobre algo desta cena; com 1 no 1d6 secreto, falha.","+2 PE: execução de 1 minuto, pergunta sobre até 1 dia no futuro. 2º círculo.","+5 PE: execução de 10 minutos, uma pergunta por rodada durante 5 rodadas. 3º círculo.",[]],"Perturbação":["Ordem que o alvo cumpre: fugir, largar, parar, sentar ou vir.","+2 PE: 1 ser e comando Sofrer: 3d8 de Conhecimento e abalado.","+5 PE: até 5 seres, ou comando Atacar. 3º círculo e afinidade.",["","3d8",""]],"Polarização Caótica":["Puxa um objeto metálico de espaço 2 ou menor, ou repele projéteis (RD física 5).","+2 PE: arremessa até 10 objetos de uma vez.","+5 PE: alcance médio; levita e move um ser ou objeto de até 10 espaços por até 9m.",[]],"Tecer Ilusão":["Ilusão simples, visual ou sonora (Vontade desacredita).","+2 PE: até 8 cubos, sustentada, com sons complexos, cheiro e toque. 2º círculo.","+5 PE: perigo mortal ilusório; quem falhar em Vontade sofre 6d6 de Conhecimento. 3º círculo.",["","","6d6"]],"Terceiro Olho":["Enxerga auras paranormais em alcance longo.","+2 PE: dura 1 dia.","+5 PE: também vê o que está invisível.",[]],"Esfolar":["3d4+3 de corte e sangrando (Reflexos: metade, sem condição).","+2 PE: alcance médio, explosão de 6m, 5d4+5. 2º círculo.","+5 PE: alcance longo, 10d4+10; resistir não evita a condição. 3º círculo.",["3d4+3","5d4+5","10d4+10"]],"Apagar as Luzes":["Apaga fontes de luz em alcance curto; você ganha visão no escuro.","+2 PE: fontes de luz em alcance longo. 2º círculo.","+5 PE: como Discente, e até 5 outros seres enxergam no escuro. 3º círculo.",[]],"Desfazer Sinapses":["2d6+2 de Conhecimento e frustrado por 1 rodada (Vontade: metade, sem condição).","+2 PE: alcance longo, 3d6+3, até 5 seres. 2º círculo.","+5 PE: alcance extremo, 8d6+8 e esmorecido (resistindo, frustrado). 3º círculo.",["2d6+2","3d6+3","8d6+8"]],"Overclock":["Após um teste de Tecnologia, obtém a informação vencendo um jogo de estátua; o aparelho fica inutilizado.","+2 PE: só falha se errar duas vezes. 2º círculo.","+5 PE: só falha se errar três vezes. 3º círculo.",[]],"Alterar Destino":["+15 em um teste de resistência ou na Defesa contra um ataque.","","+5 PE: um aliado em alcance curto.",[]],"Alterar Memória":["Altera ou apaga memórias da última hora (Vontade anula).","","+4 PE: últimas 24 horas. 4º círculo.",[]],"Âncora Temporal":["No turno dele, o alvo faz Vontade ou não se desloca.","","+4 PE: seres à escolha. 4º círculo.",[]],"Aprimorar Físico":["+1 em Agilidade ou Força.","+3 PE: +2. 3º círculo.","+7 PE: +3. 4º círculo e afinidade.",[]],"Aprimorar Mente":["+1 em Intelecto ou Presença (sem PE nem perícias extras).","+3 PE: +2. 3º círculo.","+7 PE: +3. 4º círculo e afinidade.",[]],"Canalizar o Medo":["Outra pessoa pode conjurar uma vez um ritual seu de até 3º círculo sem pagar o custo básico.","","",[]],"Capturar o Coração":["Paixão obsessiva: o alvo tenta agradar você (Vontade parcial).","","",[]],"Chamas do Caos":["Manipula fogo; ex.: arma corpo a corpo ganha +1d6 de fogo.","+3 PE: sustentada, com efeito mais forte.","+7 PE: como Discente, dano 8d6.",["1d6","","8d6"]],"Conhecendo o Medo":["Se falhar, Sanidade vai a 0; se resistir, 10d6 mental e apavorado.","","",["10d6"]],"Contato Paranormal":["Recebe 6d6 para gastar em testes de perícia, ao custo de Sanidade.","+4 PE: dados viram d8.","+9 PE: dados viram d12.",[]],"Contenção Fantasmagórica":["Três laços agarram o alvo (Reflexos anula; Atletismo para soltar).","+3 PE: seis laços divididos entre alvos.","+5 PE: cada laço destruído causa 2d6+2.",["","","2d6+2"]],"Controle Mental":["O alvo obedece, menos ordens suicidas; Vontade a cada turno.","+5 PE: até 5 pessoas ou animais.","+10 PE: até 10. Afinidade.",[]],"Convocação Instantânea":["Traz à mão um objeto marcado, de até 2 espaços.","+4 PE: até 10 espaços.","+9 PE: um recipiente com itens de até 10 espaços.",[]],"Convocar o Algoz":["Cria a imagem do maior medo da vítima (Vontade e Fortitude parciais).","","",[]],"Deflagração de Energia":["Explosão de 15m: 3d10 x 10 de Energia e quebra itens tecnológicos (Fortitude: metade, itens voltam em 1d4 rodadas).","","+5 PE: afeta só os alvos escolhidos.",[]],"Desacelerar Impacto":["Reação: a queda fica lenta e não causa dano.","+3 PE: alvos de até 100 espaços.","",[]],"Descarnar":["6d8 (corte e Sangue) e hemorragia.","+3 PE: 10d8, hemorragia 4d8. 3º círculo.","+7 PE: seus ataques passam a ferir assim, sustentado.",["6d8","10d8",""]],"Detecção de Ameaças":["Sente perigos na área; pode testar Percepção (DT 20) para localizar.","+3 PE: não fica desprevenido e +5 em resistência.","+5 PE: dura 1 dia. 4º círculo.",[]],"Dissipar Ritual":["Encerra rituais ativos com um teste de Ocultismo.","","",[]],"Dissonância Acústica":["Área que ensurdece e impede rituais.","+1 PE: silêncio de 3m em volta de um objeto.","+3 PE: nenhum som sai da área, dura a cena.",[]],"Distorção Temporal":["Age por 3 rodadas num bolsão de tempo, sem se deslocar nem interagir.","","",[]],"Eco Espiral":["Cópia de cinzas do alvo que causa dano ao ser descarregada (Fortitude metade).","+3 PE: até 5 seres.","+7 PE: concentra por até 3 rodadas.",[]],"Esconder dos Olhos":["Invisível, +15 em Furtividade; atacar encerra.","+3 PE: esfera de invisibilidade para aliados, sustentada.","+7 PE: toque em 1 ser, sustentada.",[]],"Ferver Sangue":["Por turno: Fortitude ou 4d8 de Sangue e fraco.","","+4 PE: seres escolhidos. 4º círculo e afinidade.",["4d8","","4d8"]],"Fim Inevitável":["Vácuo que afeta todos a até 90m, incluindo você, por 4 turnos.","+5 PE: 5 rodadas e não afeta você. Afinidade.","+10 PE: 6 rodadas, poupa quem escolher.",[]],"Flagelo de Sangue":["Marca uma ordem; o alvo sofre se desobedecer.","+3 PE: qualquer ser, exceto criaturas de Sangue. 3º círculo.","+7 PE: dura 1 dia. 4º círculo e afinidade.",[]],"Forma Monstruosa":["Vira um híbrido com criatura de Sangue, com bônus de combate.","+3 PE: imunidades (atordoamento, fadiga, sono, veneno). 3º círculo.","+9 PE: +10 em ataque e dano, 50 PV temporários. 4º círculo.",[]],"Hemofagia":["6d6 de Sangue (Fortitude metade); você cura metade do dano.","+3 PE: sem resistência, junto de um ataque corpo a corpo.","+7 PE: pela cena, ação padrão para tocar e causar 4d6, curando metade. 4º círculo.",["6d6","6d6","4d6"]],"Inexistir":["Apaga o alvo da existência; dano massivo (Vontade parcial).","+5 PE: 15d12+15 (resistido 3d12).","+10 PE: 20d12+20 (resistido 4d12). Afinidade.",["","15d12+15","20d12+20"]],"Invadir Mente":["Rajada mental ou ligação telepática.","+3 PE: rajada 10d6, ou ligação ampliada.","+7 PE: rajada 10d6 em seres escolhidos.",["","10d6","10d6"]],"Invólucro de Carne":["Uma cópia sua emerge do sangue, com seus atributos e equipamento mundano.","","",[]],"Lâmina do Medo":["Se falhar em Fortitude, o alvo vai a 0 PV.","","",[]],"Localização":["Indica direção e distância de pessoa ou objeto em 90m. Chumbo bloqueia.","+3 PE: a pessoa tocada descobre o caminho para entrar ou sair de um lugar (1 hora).","+7 PE: raio de 1km. 4º círculo.",[]],"Medo Tangível":["Você vira manifestação do Medo, imune a várias condições e efeitos mundanos.","","",[]],"Mergulho Mental":["Lê os pensamentos do alvo tocado; você fica desprevenido.","","+4 PE: execução de 1 dia, alcance ilimitado.",[]],"Miasma Entrópico":["4d8 químico e enjoado (Fortitude metade).","+3 PE: 6d8 de Morte.","+7 PE: dura 3 rodadas. 3º círculo.",["4d8","6d8",""]],"Paradoxo":["6d6 de Morte em todos na área (Fortitude metade).","+3 PE: cria uma esfera pela cena.","+7 PE: 13d6.",["6d6","","13d6"]],"Poeira da Podridão":["Nuvem que causa 4d8 de Morte a cada turno seu.","","+4 PE: 4d8+16.",["4d8","","4d8+16"]],"Possessão":["Assume o corpo de uma pessoa viva ou morta (Vontade anula).","","",[]],"Presença do Medo":["Aura que causa 5d8 mental e 5d8 adicionais.","","",["5d8"]],"Proteção contra Rituais":["RD paranormal 5 e +5 em resistência contra rituais e habilidades paranormais.","+3 PE: até 5 seres tocados. 3º círculo.","+6 PE: até 5 seres, RD 10 e +10 em resistência. 4º círculo.",[]],"Purgatório":["Área de sangue: inimigos vulneráveis a dano físico; sair causa dor.","","",[]],"Rejeitar Névoa":["Rituais na área ficam mais caros e mais lentos.","+2 PE: DT dos rituais na área -5.","+5 PE: dano de rituais na área é mínimo.",[]],"Salto Fantasma":["Vira Energia e salta para um lugar já visto.","+2 PE: reação, salto de 1,5m com +10 Defesa.","+4 PE: alcance longo, leva até 2 seres.",[]],"Sopro do Caos":["Controla o ar; ex.: erguer um ser ou objeto Médio.","+3 PE: alvos Grandes.","+9 PE: alvos Enormes.",[]],"Tela de Ruído":["30 PV temporários contra dano físico, ou reação: RD 15 contra um dano.","+3 PE: 60 PV temporários ou RD 30.","+7 PE: esfera imóvel que nada atravessa (Reflexos evita). 4º círculo.",[]],"Teletransporte":["Leva os alvos a até 1.000km; exige teste de Ocultismo.","","+5 PE: qualquer lugar da Terra.",[]],"Tentáculos de Lodo":["Tentáculos agarram os alvos na área.","","+5 PE: raio 9m, dano 6d6.",["","","6d6"]],"Transfigurar Água":["Congela, evapora ou move um corpo d'água.","","+5 PE: mais forte; evaporar 10d8.",[]],"Transfigurar Terra":["Amolece ou molda terra e pedra (efeito à escolha).","+3 PE: 15 cubos de 1,5m.","+7 PE: também metais e minerais. 4º círculo.",[]],"Transfusão Vital":["Você sofre até 30 de dano e cura o alvo no mesmo valor.","+3 PE: até 50 PV. 3º círculo.","+7 PE: até 100 PV. 4º círculo.",[]],"Velocidade Mortal":["Uma ação de movimento extra por turno (não serve para rituais).","+3 PE: ação padrão extra.","+7 PE: alvos escolhidos. 4º círculo e afinidade.",[]],"Vidência":["Vê e ouve um ser à distância por uma superfície refletora.","","",[]],"Vínculo de Sangue":["Parte do dano que você sofre passa para o alvo.","","",[]],"Vomitar Pestes":["Enxame de criaturas de Sangue (Reflexos metade).","+2 PE: quem falhar fica agarrado.","+5 PE: enxame Enorme e voador.",[]],"Zerar Entropia":["Paralisa o alvo; se resistir, fica lento.","+4 PE: 1 ser. 4º círculo.","+11 PE: seres escolhidos. 4º círculo e afinidade.",[]],"Sede de Adrenalina":["Repete um teste de Acrobacia ou Atletismo falho usando Presença, ou reduz 20 de dano de impacto (e fica atordoado 1 rodada). Uma vez por rodada.","+3 PE: reduz 40.","+7 PE: reduz 70. 4º círculo e afinidade.",[]],"Odor da Caçada":["Ganha faro e +5 em Atletismo em perseguições com cheiro; depois fica com fome e sede.","+4 PE: toque, 1 ser.","+9 PE: alcance curto, até 5 seres. Afinidade.",[]],"Martírio de Sangue":["Faro, visão no escuro, cura acelerada 10, +10 em ataque, dano e Defesa, 30 PV temporários. No fim da cena o personagem é perdido para sempre.","+5 PE: bônus +20 e 50 PV temporários. Afinidade.","",[]],"Língua Morta":["Um cadáver responde uma pergunta por rodada, até 3; na terceira vira esqueleto de Lodo.","+3 PE: até 4 rodadas; vira enraizado.","+7 PE: até 5 rodadas; vira marionete. 4º círculo e afinidade.",[]],"Fedor Pútrido":["Parece um cadáver: +5 Furtividade, +10 para se fingir de morto, -3 dados em Diplomacia. 1d4 de Morte por rodada.","+4 PE: toque, 1 ser voluntário.","+9 PE: alcance curto, até 5 voluntários. Afinidade.",["1d4","1d4","1d4"]],"Singularidade Temporal":["Envelhece um objeto Médio até o máximo de decomposição (danifica ou destrói).","+5 PE: objeto Grande.","+10 PE: objeto Enorme.",[]],"Aurora da Verdade":["Área onde todos, inclusive você, só dizem a verdade e nada se esconde (Vontade parcial).","+3 PE: alcance médio, 9m de raio, sem afetar você.","+7 PE: como Discente, alcance longo pela cena e você ouve tudo. 4º círculo e afinidade.",[]],"Relembrar Fragmento":["Restaura um texto danificado enquanto você o toca.","+4 PE: fica restaurado até o fim da missão.","+9 PE: altera o objeto de forma imperceptível até o fim da missão. Afinidade.",[]],"Pronunciar Sigilo":["Escolha: Esquecer (atordoa 1d4+1 rodadas), Cegar, ou Inexistir o alvo por 1d4+1 rodadas (Vontade parcial).","+5 PE: alcance extremo.","+10 PE: até 5 seres. Afinidade.",[]],"Tremeluzir":["Atravessa sólidos gastando movimento (25% de falhar); 1d4 de Energia por rodada.","+3 PE: toque, 1 ser voluntário.","+7 PE: alcance curto, até 5 voluntários. 4º círculo.",["1d4","1d4","1d4"]],"Mutar":["Nenhum som sai de você nem chega a você: +10 em Furtividade. Falar na mesa sem o mestre permitir encerra.","+4 PE: toque, 1 ser.","+9 PE: alcance curto, até 5 seres. Afinidade com Energia.",[]],"Milagre Ionizante":["Cura uma condição, doença ou veneno; depois o alvo testa Fortitude (DT 30) ou contrai uma infecção.","","",[]]};
+  const COR = {Sangue:'#c0392b',Morte:'#7f8c8d',Energia:'#8e44ad',Conhecimento:'#d4a017',Medo:'#ddd'};
+  const area = document.getElementById('hab-area');
+  if (!area) return;
+  const css = document.createElement('style');
+  css.textContent = '.rit-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:12px 0}.rit-card{color:var(--rc-texto);border:1px solid;border-radius:14px;padding:14px;font:14px/1.45 system-ui,sans-serif;pointer-events:auto;letter-spacing:normal}.rit-card .topo{display:flex;gap:10px;align-items:center}.rit-card .selo{width:42px;height:42px;flex:none}.rit-card b{font-size:17px}.rit-card p{margin:8px 0}.rit-card p:empty{display:none}.rit-card button{font:600 12px system-ui;color:var(--rc-texto);background:var(--rc-botao);border:1px solid var(--rc-borda);border-radius:8px;padding:7px 12px;margin:6px 6px 0 0;cursor:pointer}@media print{.rit-cards{display:none}}';
+  document.head.appendChild(css);
+  const box = document.createElement('div'); box.className = 'rit-cards'; area.after(box);
+  const rolar = f => { const [, n, l, b] = f.match(/(\d+)d(\d+)(?:\+(\d+))?/); const v = Array.from({length:+n}, () => 1 + Math.floor(Math.random() * +l)); return `${f}: ${v.join(' + ')}${b ? ' (+' + b + ')' : ''} = ${v.reduce((a, c) => a + c, +(b || 0))}`; };
+  function card(nome, elem, info) {
+    const d = D[nome], c = document.createElement('div');
+    const V = window.ritVisual;
+    c.className = 'rit-card'; c.style.borderColor = V.cor(elem);
+    c.style.background = `linear-gradient(160deg,color-mix(in srgb,${V.cor(elem)} 28%,var(--rc-painel)),var(--rc-painel) 60%)`;
+    c.innerHTML = `<div class="topo">${V.selo(elem)}<b></b></div><div>${V.tags([elem, ...info.split(' · ').filter(Boolean)])}</div><p></p><div class="acoes"></div><p></p>`;
+    c.querySelector('b').textContent = nome;
+    const [desc, saida] = c.querySelectorAll('p'), botoes = c.querySelector('.acoes');
+    desc.textContent = d ? d[0] : 'Resumo ainda não cadastrado: consulte a página no livro.';
+    if (!d) return c;
+    let versao = 0;
+    ['Normal','Discente','Verdadeiro'].forEach((n, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = n;
+      if (i && !d[i]) return;
+      b.onclick = () => { versao = i; saida.textContent = i ? `${n}: ${d[i]}` : ''; };
+      botoes.appendChild(b);
+    });
+    if (d[3].some(Boolean)) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = '🎲 Rolar';
+      b.onclick = () => { const f = d[3][versao]; saida.textContent = f ? rolar(f) : 'Esta versão não tem rolagem.'; };
+      botoes.appendChild(b);
+    }
+    return c;
+  }
+  let antes = '';
+  setInterval(() => {
+    const itens = [];
+    area.querySelectorAll('.abilities-item').forEach(l => {
+      const t = l.querySelectorAll('textarea'); if (!t.length) return;
+      const m = t[0].value.match(/^(.+) \((Sangue|Morte|Energia|Medo|Conhecimento[\/\wÀ-ú]*) ([1-4])\)$/);
+      if (m) itens.push([m[1], m[2], `${m[3]}º círculo · ${t[1].value} · ${t[3] ? t[3].value : ''}`]);
+    });
+    const agora = JSON.stringify(itens);
+    if (agora === antes) return;
+    antes = agora; box.textContent = ''; itens.forEach(i => box.appendChild(card(...i)));
+  }, 700);
+  window.ritResumo = n => D[n] ? [D[n][0], D[n][1] && '<br><b>Discente</b> ' + D[n][1], D[n][2] && '<br><b>Verdadeiro</b> ' + D[n][2]].filter(Boolean).join('') : '';
+})();
+</script>
+<script>
+// ── Armas e itens: catálogo e cards (resumos próprios; regra completa no livro) ──
+(function(){
+  const area = document.querySelector('.inv-grid'), V = window.ritVisual;
+  if (!area || !V) return;
+  // armas: nome|cat|dano|crítico|alcance|tipo|espaços|nota   (* = Sobrevivendo ao Horror)
+  const ARMAS = `#Simples|Leve|C
+Faca|0|1d4|19|Curto|C|1|Ágil; pode ser arremessada.
+Martelo|0|1d6|x2||I|1
+Punhal|0|1d4|x3||P|1|Ágil.
+#Simples|Uma mão|C
+Bastão|0|1d6/1d8|x2||I|1|1d8 com duas mãos.
+Machete|0|1d6|19||C|1
+Lança|0|1d6|x2|Curto|P|1|Pode ser arremessada.
+#Simples|Duas mãos|C
+Cajado|0|1d6/1d6|x2||I|2|Ágil.
+#Simples|Duas mãos|D
+Arco|0|1d6|x3|Médio|P|2
+Besta|0|1d8|19|Médio|P|2|Recarregar: ação de movimento.
+Estilingue*|0|1d4|x2|Curto|I|1|Soma Força; lança granadas em alcance longo.
+#Simples|Uma mão|D
+Pregador pneumático*|0|1d4|x4|Curto|P|1|Conta como arma de fogo.
+#Simples|Leve|F
+Pistola|1|1d12|18|Curto|B|1
+Revólver|1|2d6|19/x3|Curto|B|1
+Revólver compacto*|1|2d4|19/x3|Curto|P|1|Treinado em Crime: não ocupa espaço.
+#Simples|Duas mãos|F
+Fuzil de caça|1|2d8|19/x3|Médio|B|2
+#Tática|Leve|C
+Machadinha|0|1d6|x3|Curto|C|1
+Nunchaku|0|1d8|x2||I|1|Ágil.
+Baioneta*|0|1d4|19||P|1|Fixada em fuzil: ágil, duas mãos, 1d6.
+Faca tática*|1|1d6|19|Curto|C|1|Ágil; bônus em contra-ataque e bloqueio.
+Gancho de carne*|0|1d4|x4||P|1
+#Tática|Uma mão|C
+Corrente|0|1d8|x2||I|1|+2 para desarmar e derrubar.
+Espada|1|1d8/1d10|19||C|1|1d10 com duas mãos.
+Florete|1|1d6|18||C|1|Ágil.
+Machado|1|1d8|x3||C|1
+Maça|1|2d4|x2||I|1
+Bastão policial*|1|1d6|x2|Curto|I|1|Ágil; +1 Defesa na esquiva.
+Picareta*|0|1d6|x4||P|1
+#Tática|Duas mãos|C
+Acha|1|1d12|x3||C|2
+Gadanho|1|2d4|x4||C|2
+Katana|1|1d10|19||C|2|Ágil; veterano em Luta usa com uma mão.
+Marreta|1|3d4|x2||I|2
+Montante|1|2d6|19||C|2
+Motosserra|1|3d6|x2||C|2|6 no dado gera dado extra; -1 dado no ataque.
+#Tática|Arremesso|A
+Shuriken*|1|1d4|x2|Curto|P|0.5|Veterano em Pontaria: 1 PE para ataque extra.
+#Tática|Duas mãos|D
+Arco composto|1|1d10|x3|Médio|P|2|Soma Força.
+Balestra|1|1d12|19|Médio|P|2|Recarregar: ação de movimento.
+#Tática|Uma mão|F
+Submetralhadora|1|2d6|19/x3|Curto|B|1|Automática.
+Pistola pesada*|1|2d8|18|Curto|B|1|-1 dado no ataque com uma mão.
+#Tática|Duas mãos|F
+Espingarda|1|4d6|x3|Curto|B|2|Metade do dano em alcance médio ou mais.
+Fuzil de assalto|2|2d10|19/x3|Médio|B|2|Automática.
+Fuzil de precisão|3|2d10|19/x3|Longo|B|2|Veterano mirando: +5 na margem.
+Espingarda de cano duplo*|2|4d6|x3|Curto|B|2|Dois canos: 6d6 com -1 dado.
+#Pesada|Duas mãos|F
+Bazuca|3|10d8|x2|Médio|I|2|Raio de 3m; recarregar: movimento.
+Lança-chamas|3|6d6|x2|Curto|Fogo|2|Linha; deixa em chamas.
+Metralhadora|2|2d12|19/x3|Médio|B|2|Automática; Força 4 ou apoio.`;
+  // itens: nome|cat|espaços|nota
+  const ITENS = `#Proteção
+Proteção leve|1|2|Defesa +5.
+Proteção pesada|2|5|Defesa +10, RD física 2, -5 em perícias com carga.
+Escudo|1|2|Defesa +2, soma com proteção.
+#Munição
+Balas curtas|0|1|Dura 2 cenas.
+Balas longas|1|1|Dura 1 cena.
+Cartuchos|1|1|Dura 1 cena.
+Combustível|1|1|Dura 1 cena.
+Flechas|0|1|Dura 1 missão.
+Foguete|1|1|Um disparo.
+#Acessório
+Kit de perícia|0|1|Sem ele, -5 na perícia.
+Utensílio|1|1|+2 em uma perícia (não Luta/Pontaria).
+Vestimenta|1|1|+2 em uma perícia; máximo 2.
+Amuleto sagrado*|0|1|+2 em Religião e Vontade.
+Celular*|0|1|+2 para obter informação (com internet); lanterna.
+Chave de fenda universal*|0|1|+2 para criar ou reparar.
+Chaves*|0|1|+2 em Furtividade ao distrair.
+Documentos falsos*|1|1|+2 para se passar pela identidade.
+Manual operacional*|1|1|Usa uma perícia como treinado até o próximo interlúdio.
+Notebook*|0|2|+2 para obter informação; +1 Sanidade no interlúdio.
+#Explosivo
+Granada de atordoamento|0|1|Raio 6m: atordoados 1 rodada.
+Granada de fragmentação|1|1|8d6 perfuração (Reflexos metade).
+Granada de fumaça|0|1|Cegueira e camuflagem por 2 rodadas.
+Granada incendiária|1|1|6d6 fogo, em chamas.
+Mina antipessoal|1|1|Cone 6m, 12d6.
+Dinamite*|1|1|4d6 impacto + 4d6 fogo.
+Explosivo plástico*|1|1|16d6 em 3m.
+Galão vermelho*|0|2|Explode: 12d6 fogo em 6m.
+Granada de gás sonífero*|1|1|Inconsciência ou exaustão.
+Granada de PEM*|1|1|Desliga eletrônicos em 18m.
+#Operacional
+Algemas|0|1|Prende pulsos.
+Arpéu|0|1|+5 em Atletismo para subir.
+Bandoleira|1|1|Sacar ou guardar item como ação livre.
+Binóculos|0|1|+5 em Percepção à distância.
+Bloqueador de sinal|1|1|Bloqueia celulares.
+Cicatrizante|1|1|Cura 2d8+2 PV.
+Corda|0|1|10m.
+Equipamento de sobrevivência|0|2|+5 em Sobrevivência.
+Lanterna tática|1|1|Ofusca com ação de movimento.
+Máscara de gás|0|1|+10 Fortitude contra inalados.
+Mochila militar|1|0|+2 espaços de carga.
+Óculos de visão térmica|1|1|Ignora penalidade de camuflagem.
+Pé de cabra|0|1|+5 para arrombar.
+Pistola de dardos|1|1|Sonífero; vem com 2 dardos.
+Pistola sinalizadora|0|1|2d6 fogo; 2 cargas.
+Soqueira|0|1|+1 dano desarmado.
+Spray de pimenta|1|1|Cega 1d4 rodadas; 2 usos.
+Taser|1|1|1d6 e atordoa; 2 usos.
+Traje hazmat|1|2|+5 ambiental, RD químico 10.
+Alarme de movimento*|0|1|Avisa movimento num cone de 30m.
+Alimento energético*|2|1|Recupera 1d4 PE.
+Aplicador de medicamentos*|1|1|3 doses, aplica com movimento.
+Braçadeira reforçada*|1|1|+2 RD no bloqueio.
+Cão adestrado*|1|0|Aliado (Adestramento).
+Coldre saque rápido*|1|1|Saca arma de fogo leve como ação livre.
+Equipamento de escuta*|1|1|Receptor e 3 transmissores.
+Estrepes*|0|1|1d4 e lentidão.
+Faixa de pregos*|1|2|Linha de 9m; fura pneus.
+Isqueiro*|0|0.5|Chama.
+Óculos de visão noturna*|1|1|Visão no escuro.
+Óculos escuros*|0|1|Imune a ofuscado.
+Pá*|0|2|+5 para cavar.
+Paraquedas*|1|2|Anula dano de queda.
+Traje de mergulho*|1|2|+5 ambiental, RD químico 5.
+Traje espacial*|2|5|+10 ambiental, RD químico 20.
+#Medicamento
+Antibiótico*|1|0.5|+5 Fortitude contra doença.
+Antídoto*|1|0.5|+5 contra veneno.
+Antiemético*|1|0.5|Remove enjoado.
+Antihistamínico*|1|0.5|+5 contra alergia.
+Anti-inflamatório*|1|0.5|1d8+2 PV temporários.
+Antitérmico*|1|0.5|Novo teste contra condição mental.
+Broncodilatador*|1|0.5|+5 contra asfixia e fadiga.
+Coagulante*|1|0.5|+5 para estabilizar sangramento.
+#Paranormal
+Amarras de (elemento)|2|1|Imobiliza criaturas vulneráveis.
+Câmera de aura paranormal|2|1|1 PE: foto revela auras.
+Componentes ritualísticos de (elemento)|0|1|Necessários para rituais do elemento.
+Emissor de pulsos paranormais|2|1|Atrai ou afasta criaturas.
+Escuta de ruídos paranormais|2|1|+5 Ocultismo ao ouvir.
+Medidor de estabilidade da Membrana|2|1|Avalia a Membrana (Ocultismo).
+Scanner de manifestação (elemento)|2|1|1 PE/rodada: direção das manifestações.
+Catalisador ampliador*|1|0.5|Aumenta alcance ou área do ritual.
+Catalisador perturbador*|1|0.5|DT do ritual +2.
+Catalisador potencializador*|1|0.5|+1 dado de dano no ritual.
+Catalisador prolongador*|1|0.5|Dobra a duração.
+Ligação Direta Infernal*|2|1|Liga e fortalece um veículo, com riscos.
+Medidor de Condição Vertebral*|2|1|+2 Fortitude; +5 Medicina em você.
+Pé de Morto*|2|1|+5 Furtividade.
+Pen drive selado*|2|0.5|Imune a Energia.
+Valete da Salvação*|1|0.5|Aponta a rota de fuga.`;
+  const ALC = ['Curto','Médio','Longo','Extremo'], TIPO = {C:'Corpo a corpo',D:'Disparo',F:'Fogo',A:'Arremesso'}, ROM = ['0','I','II','III','IV','V','VI'];
+  const L = []; let g;
+  const ler = (txt, arma) => txt.split('\n').forEach(l => {
+    if (l[0] === '#') { g = l.slice(1).split('|'); return; }
+    const p = l.split('|'), nome = p[0].replace('*',''), livro = p[0].endsWith('*') ? 'SaH' : 'LB';
+    L.push(arma ? {nome, livro, grupo:'Arma ' + g[0].toLowerCase(), mao:g[1], t:g[2], cat:+p[1], dano:p[2], crit:p[3], alc:p[4], tipo:p[5], esp:+p[6], nota:p[7] || ''}
+                : {nome, livro, grupo:g[0], cat:+p[1], esp:+p[2], nota:p[3]});
+  });
+  ler(ARMAS, true); ler(ITENS);
+  const mods = it => it.dano ? (it.t === 'F' ? ['Alongada','Calibre Grosso','Compensador','Discreta','Ferrolho Automático','Mira Laser','Mira Telescópica','Silenciador','Tática','Visão de Calor','Dum Dum','Explosiva'] : ['Certeira','Cruel','Discreta','Perigosa','Tática'])
+    : it.nome === 'Proteção leve' ? ['Discreta','Reforçada'] : it.nome === 'Proteção pesada' ? ['Antibombas','Blindada','Reforçada'] : it.grupo === 'Acessório' ? ['Aprimorado','Discreto','Função adicional','Instrumental','Bateria potente'] : [];
+  // aplica as modificações nos números
+  function calc(it, m) {
+    const tem = x => m.includes(x), r = {cat: it.cat + m.length, esp: it.esp, atk: 0, extra: [], alc: it.alc};
+    if (tem('Certeira') || tem('Alongada')) r.atk = 2;
+    if (tem('Discreta') || tem('Discreto')) r.esp = Math.max(0, r.esp - 1);
+    if (tem('Blindada')) { r.esp++; r.extra.push('RD 5'); }
+    if (tem('Reforçada')) { r.esp++; r.extra.push('Defesa +2'); }
+    if (tem('Mira Telescópica') && it.alc) r.alc = ALC[Math.min(3, ALC.indexOf(it.alc) + 1)];
+    if (it.dano) {
+      const c = it.crit.split('/'); let margem = c[0][0] === 'x' ? 20 : +c[0], mult = +(c.find(x => x[0] === 'x') || 'x2').slice(1);
+      if (tem('Perigosa') || tem('Mira Laser')) margem -= 2;
+      if (tem('Dum Dum')) mult++;
+      r.margem = margem; r.mult = mult;
+      r.danos = it.dano.split('/').map(d => { let [n, f] = d.split('d').map(Number); if (tem('Calibre Grosso')) n++; return {n, f, b: tem('Cruel') ? 2 : 0, x: tem('Explosiva') ? 2 : 0}; });
+    }
+    return r;
+  }
+  const texto = d => `${d.n}d${d.f}${d.b ? '+' + d.b : ''}${d.x ? ' +' + d.x + 'd6' : ''}`;
+  function rolar(d, mult) {
+    const um = f => 1 + Math.floor(Math.random() * f), v = Array.from({length: d.n * mult}, () => um(d.f)), x = Array.from({length: d.x}, () => um(6));
+    return `${mult > 1 ? 'Crítico' : 'Dano'}: [${v.concat(x).join(', ')}]${d.b ? ' +' + d.b : ''} = ${v.concat(x).reduce((a, c) => a + c, d.b)}`;
+  }
+  const etiquetas = (it, r) => [it.grupo, it.mao && `${TIPO[it.t]} · ${it.mao}`, 'Categoria ' + ROM[r.cat], 'Espaços ' + r.esp,
+    r.danos && 'Dano ' + r.danos.map(texto).join(' / '), r.danos && `Crítico ${r.margem}/x${r.mult}`, r.alc && 'Alcance ' + r.alc, it.tipo && 'Tipo ' + it.tipo, r.atk && 'Ataque +' + r.atk, ...r.extra, it.livro].filter(Boolean);
+  const cor = it => it.dano ? 'Sangue' : it.grupo === 'Proteção' ? 'Energia' : it.grupo === 'Paranormal' ? 'Medo' : 'Conhecimento';
+  const ICO = {"lamina":"M491.844 22.533l-83.42 14.865L196.572 249.25c3.262 4.815 5.37 10.72 5.37 16.932 0 5.863-1.71 11.35-4.643 15.996-5.065-1.606-10.448-2.477-16.027-2.477-15.724 0-29.904 6.89-39.69 17.796l-9.112-9.113 17.237-17.237c-4.515-5.772-8.907-11.645-13.19-17.6l-19.443 19.44-13.215-13.215 21.828-21.827c-4.403-6.59-8.67-13.278-12.792-20.068l-40.802 40.803 58.314 58.314c-1.613 5.075-2.49 10.47-2.49 16.063 0 7.666 1.65 14.96 4.592 21.564l-72.14 72.14-14.56-14.56L21.013 437l14.558 14.56-8.607 8.608 27.246 27.246 8.606-8.61 14.56 14.56 24.798-24.8-14.557-14.556 72.158-72.16c6.586 2.922 13.858 4.562 21.498 4.562 5.593 0 10.988-.877 16.063-2.49l58.363 58.363L296.5 401.48c-6.797-4.127-13.486-8.395-20.068-12.793l-21.83 21.83L241.39 397.3l19.442-19.44c-5.962-4.29-11.835-8.683-17.603-13.194l-17.238 17.238-9.16-9.16c10.905-9.785 17.795-23.965 17.795-39.69 0-5.346-.806-10.51-2.285-15.39 4.703-3.04 10.288-4.817 16.265-4.816 6.21 0 11.776 1.77 16.52 4.955L476.98 105.95l14.864-83.417zm-66.227 53.012l13.215 13.215-191.684 191.68-13.214-13.213L425.617 75.545zM181.273 298.39c19.257 0 34.665 15.41 34.665 34.665 0 19.256-15.408 34.666-34.665 34.666-19.256 0-34.666-15.41-34.666-34.665s15.41-34.666 34.666-34.666z","contundente":"M483.424 24.638L449.83 39.98c.944.974 1.864 1.99 2.754 3.068 3.544 4.29 6.546 8.89 9.07 13.745l21.77-32.155zm-221.18 14.426l4.217 42.527c7.223-6.983 14.875-13.594 22.97-19.575l-27.186-22.95zm143.17 2.358c-2 .03-4.06.133-6.18.298-11.58.906-24.367 3.983-37.02 7.41l23.55 36.178.404.62.297.68c3.1 7.08 2.3 14.488-.006 21.41-2.308 6.924-6.405 13.565-12.487 18.53-6.082 4.962-14.756 8.037-23.813 6.118-9.056-1.92-17.6-8.213-25.506-18.803l-1.718-2.305-1.104-48.535c-25.135 12.94-47.54 34.326-66.178 57.047l17.14 9.428 2.892 1.59 1.177 3.08c4.892 12.782 5.147 26.122-1.43 37.13-6.575 11.01-18.66 18.744-35.435 24.293l-6.9 2.285-11.653-19.82c-1.71 3.762-3.41 7.56-5.093 11.43l-17.225 108.624-2.75-61.597c-10.444 24.205-21.82 48.42-36.09 70.063C119.643 368.216 28.322 462.01 28.322 462.01l-.07.072-.07.07c-3.905 3.85-3.91 5.573-3.475 7.693.29 1.418 1.348 3.368 3.168 5.43l97.166-78.713-84.007 87.3c5.778 2.305 11.906 3.587 15.895 3.495 6.885-6.482 66.713-62.5 107.11-88.644 38.117-24.67 69.79-54.084 106.32-82.045l12.213-70.723.37-2.147 1.312-1.74c6.783-8.997 15.585-14.236 24.506-15.33a31.905 31.905 0 0 1 6.588-.113c6.464.56 12.5 3.047 17.584 6.59 11.895 8.287 20.172 22.808 18.008 37.68 6.76-3 13.436-6.003 19.883-9.153 20.67-10.1 38.705-21.33 51.063-37.56-7.023-.544-13.58-3.672-19.03-7.846-7.455-5.707-13.412-13.558-17.25-22.2-3.84-8.64-5.723-18.287-2.974-27.615 2.75-9.326 11.142-17.274 22.833-20.01l.645-.153 45.662-3.797c.92-5.208 1.667-10.42 2.19-15.58 1.022-10.1 1.175-19.927.35-29.187l-28.927 31.25 19.88-64.613c-1.88-3.562-4.056-6.88-6.556-9.907-7.064-8.55-16.195-12.217-27.474-12.957a72.25 72.25 0 0 0-5.82-.134zm-65.937 5.773l1.316 57.93c5.447 6.628 10.038 9.285 13.098 9.933 3.385.717 5.85-.13 8.702-2.457 2.852-2.327 5.483-6.348 6.79-10.272 1.253-3.757 1.01-7.105.624-8.23l-30.53-46.903zm-136.057 64.69l37.62 63.984c10.068-4.252 16.137-9.108 18.94-13.802 3.017-5.05 3.41-10.74.962-18.547l-57.522-31.636zm284.063 45.76l-78.336 6.513c-6.528 1.622-8.23 3.973-9.252 7.443-1.05 3.558-.457 9.338 2.156 15.218 2.614 5.88 7.085 11.648 11.745 15.217 4.102 3.14 7.867 4.322 10.924 4.105.6-.433 1.22-.876 2.16-1.576a960.486 960.486 0 0 0 10.226-7.758c8.388-6.43 19.428-14.995 30.408-23.547 10.038-7.82 12.08-9.442 19.97-15.616zM312.38 244.497c-.48.007-.957.04-1.43.097-3.424.42-7.092 2.18-11.067 6.868l-16.496 95.523 49.18-76.508c2.014-7.113-2.495-17.326-9.926-22.504-2.873-2.002-5.883-3.162-8.806-3.422a14.095 14.095 0 0 0-1.453-.054zm74.02 29.52a328.805 328.805 0 0 1-7.677 3.886c-5.127 2.505-10.308 4.887-15.488 7.232l27.76 17.047-4.594-28.166z","arco":"M331.734 20.443a4.421 4.421 0 0 0-1.802.327c-27.736 11.543-47.295 57.495-29.899 76.671 33.52 38.946 72.835 55.573 90.147 128.434 2.607 20.15 1.218 40.094 0 60.25-17.312 72.861-56.627 89.488-90.147 128.434-17.396 19.176 2.163 65.128 29.899 76.671 9.038 3.762 28.025-26.165 21.752-25.209-16.34 2.491-37.8-20.941-28.387-28.93 38.47-32.65 105.49-100.055 100.277-135.552-2.211-15.057-9.35-30.36-15.574-45.539 6.225-15.18 13.363-30.482 15.574-45.54 5.214-35.496-61.806-102.901-100.277-135.552-9.412-7.988 12.047-31.42 28.387-28.93 5.881.897-10.44-25.35-19.95-25.535zM152 24.23l-21.441 53.602L152 99.273l21.441-21.441zm-9 91.497v296.546l9-9 9 9V115.727l-2.637 2.636-6.363 6.364zm160 9.847v260.824l18-17.53V143.104zM152 428.727l-23 23v38.546l23-23 23 23v-38.546z","pistola":"M79.238 115.768l-28.51 67.863h406.15l-.273-67.862h-263.83v55.605h-15v-55.605h-16.68v55.605H146.1v-55.605h-17.434v55.605h-15v-55.605H79.238zm387.834 15.96v40.66h18.688v-40.66h-18.688zM56.768 198.63l20.566 32.015L28.894 406.5l101.68 7.174 21.54-97.996h115.74l14.664-80.252 174.55-3.873-.13-32.922H56.767zM263.44 235.85l-11.17 61.142h-96.05l12.98-59.05 12.53-.278-2.224 35.5 14.262 13.576 1.003-33.65 24.69-16.264 43.98-.976z","fuzil":"M323.8 149.6l10.4 13.8L491.8 43.8 481.4 30zm-95.1 72.2l25.3 33.3-68.7 64.7-21.5-10.1 9.3-45.7zM18.3 424.2l99.1-95.3s21.7 10.5 27.5 8.7c.5-.2 1-.4 1.4-.8 2.6-2 6-6.9 9.1-12l1.1.5 19 8.8L74.3 482c-6.8-40.3-51.6-57.5-56-57.8zm224.1-212.8l67.7-51.3 17.1 22.6c4.7 6.3 3.9 15.5-2.4 20.2l-56.4 42.8-.7-1zm-64.8 182.3c7.9 4.8 18.3 2.3 23.1-5.7l14-23.1c3.4-5.7 3.2-12.8-.6-18.3 1.3-.7 2.5-1.5 3.6-2.3 5.4-4 9-9.9 10.1-16.4 1.1-6.8-.5-13.8-4.4-20.3l-6.4 6.1c2.1 3.9 3 8.4 2.3 12.9-1 6.4-5.7 11.5-12.7 14.2-7.7-3.1-16.5-.2-20.7 6.9l-14 23.1c-4.8 7.8-2.3 18.1 5.7 22.9zm1.7-18.6l14.1-23.2c2.4-3.9 7.4-5.1 11.3-2.8l1.1.8c3.1 2.6 3.8 7.1 1.7 10.5l-14.1 23.2c-2.4 3.9-7.4 5.2-11.3 2.8-3.9-2.3-5.2-7.4-2.8-11.3zm167.6-189c-.5-3-1.5-5.9-2.8-8.7L488.5 67.9l5.2 6.9zm-192.7 84.5l-3.2 15.6c-7.7-3.3-10.2-12.1-18.1-9.2 2.4-8.6 16.4-5.3 21.3-6.4z","explosivo":"M280 67.77c-2.8 2.78-4.1 9.46-.7 20.04 3.4 10.59 11.3 23.59 22.8 35.39 11.5 11.7 24.3 19.9 34.9 23.5 10.5 3.7 17.2 2.4 20-.3 2.8-2.8 4.2-9.5.8-20.1-3.4-10.6-11.3-23.6-22.8-35.32-11.6-11.76-24.4-19.94-34.9-23.57-6.2-1.5-15-4.44-20.1.36zm89.1-1.84c-4 0-6.9 1.05-8.5 2.62-2.8 2.78-4.1 9.45-.7 20.04 3.4 10.58 11.3 23.61 22.8 35.31 11.5 11.8 24.3 20 34.9 23.6 10.5 3.6 17.2 2.4 20-.4 2.8-2.7 4.2-9.4.8-20-3.4-10.6-11.3-23.6-22.8-35.35-11.6-11.76-24.4-19.94-34.9-23.56-4.6-1.59-8.5-2.25-11.6-2.26zM260.4 86.97l-31.2 30.63c5.8 17.4 13.4 32.7 24.2 44.8 12.8 14.5 29.9 24.9 55.1 29.7l1.5.3 27.4-26.8c-2.1-.5-4.2-1.1-6.3-1.9-14-4.8-28.7-14.4-41.9-27.9-13.2-13.5-22.5-28.4-27.1-42.48-.7-2.18-1.2-4.44-1.7-6.35zm-58.3 57.13L81.3 262.4c5.7 16.5 13.2 31.1 23.5 42.7 12.8 14.5 29.9 24.9 55.1 29.7l4 .7 118-115.6c-37-11.4-63-38.6-79.8-75.8zm180 13.8c-4 0-6.9 1-8.5 2.6-2.8 2.8-4.1 9.5-.7 20 3.4 10.6 11.3 23.6 22.8 35.4 11.5 11.8 24.3 19.9 34.9 23.6 10.5 3.6 17.2 2.4 20-.4.7-.7 1.3-1.6 1.8-2.8 13.2 11.3 24.3 26.2 25.3 35.8 1.3 11.7-3.5 21.7-12.8 32.4-9.4 10.7-23.2 21.2-37.4 32-14.1 10.7-28.5 21.6-39.3 34.4-10.7 12.9-17.9 28.7-14.7 46.4 2.9 15.6 11.3 31.8 25.1 42.9 13.7 11.2 33.4 16.8 55.1 9.7l8.6-2.8-5.6-17.1-8.6 2.8c-16.3 5.3-28.4 1.5-38.2-6.5-9.8-8-16.6-20.9-18.6-32.2-2.1-11.6 1.9-21.1 10.7-31.6 8.9-10.5 22.4-21 36.4-31.7 14.1-10.7 28.8-21.7 40-34.5 11.2-12.7 19.2-28.3 17.2-46.1-2.2-20.4-18.9-37.8-35.6-51-4-3.2-8.1-6.1-12.1-8.6-4.2-8.6-10.7-18.1-19.3-26.9-11.6-11.8-24.4-19.9-34.9-23.6-4.6-1.5-8.5-2.2-11.6-2.2zM354 179.7l-27.3 26.8.2 1.5c4.2 25.3 14.3 42.7 28.5 55.8 11.9 11 27.1 19 44.3 25.1l31.3-30.6c-2.1-.5-4.2-1.1-6.3-1.8-14-4.8-28.7-14.5-41.9-28s-22.5-28.4-27.1-42.4c-.7-2.2-1.2-4.3-1.7-6.4zM298.6 234L180.5 349.6l.7 4c4.1 25.3 14.2 42.6 28.5 55.7 11.4 10.6 25.7 18.4 42.2 24.4l120-117.5c-36.8-17.8-63.1-44.6-73.3-82.2zM55.68 287.5c-11.64 9-23.69 22.4-34.25 33.5-2.84 2.8-4.19 9.5-.79 20.1 3.41 10.6 11.32 23.6 22.83 35.3 11.52 11.8 24.36 20 34.87 23.6 10.51 3.6 17.21 2.4 20.04-.4 12.72-12.3 25.72-25.1 36.62-35.8-36.88-11.6-62.65-38.9-79.32-76.3zm95.12 91.2c-12.2 11.4-20.2 19.3-35.8 35.1-2.8 2.8-4.2 9.4-.8 20 3.4 10.6 11.3 23.6 22.8 35.4 11.6 11.7 24.4 19.9 34.9 23.5 10.5 3.7 17.2 2.5 20.1-.3 11.3-10.6 21.6-21.2 32.4-31.8-36.8-17.8-63.2-44.5-73.6-81.9z","escudo":"M48.906 19.656v10.782c0 103.173 10.53 206.07 41.313 289.53 30.78 83.463 82.763 148.094 164.53 170.563l2.188.626 2.25-.5c89.686-19.12 142.322-84.028 171.187-168.344 28.865-84.315 35.406-188.656 35.406-291.875v-10.78l-10.655 1.53C323.26 39.954 191.452 40 59.595 21.188l-10.69-1.53zM67.75 41.03c63.242 8.536 126.495 12.792 189.75 12.782v184.532h174.78c-4.905 27.572-11.31 53.747-19.592 77.937-27.348 79.884-73.757 137.33-155.157 155.564-.008-.003-.02.003-.03 0v-233.5H86.53c-12.87-60.99-18.277-128.81-18.78-197.313z","municao":"M162.322 17.943l-28.316 105.682 18.053 4.838 4.194-15.654 169.764 45.487 11.28-42.088-169.872-45.105 4.838-18.052 169.87 45.103 4.038-15.066L176.404 37.6l3.97-14.82-18.052-4.837zM361.336 98.7l-14.453 53.943c53.99 13.97 102.986 20.59 150.95 10.964-37.1-32.648-82.453-50.034-136.497-64.906zM128.676 145l-41.82 101.104 17.27 7.142 6.216-15.023L272.75 305.4l16.36-39.556-162.43-67.12 7.142-17.27 162.432 67.118 6.254-15.12-162.406-67.18 5.843-14.13-17.27-7.142zm186.818 105.95l-21.344 51.605c51.717 20.872 99.435 33.81 148.24 30.502-32.538-37.196-75.244-60.332-126.896-82.106zM77.107 266.067l-54.705 94.752 16.186 9.346 8.133-14.086 152.23 87.893 20.472-35.452L66.988 320.97l9.344-16.183 152.434 87.545 9.117-15.79L85.65 288.647l7.643-13.238-16.186-9.344zM248.46 395.594l-27.92 48.363c48.526 27.46 94.13 46.532 142.942 49.647-27.38-41.132-66.678-69.662-115.02-98.01z","medico":"M256 73c-62.875 0-91.913 11.948-105.273 26.979-11.632 13.086-13.324 30.848-13.59 51.021h30.437c1.634-13.963 7.309-26.44 19.438-34.518C201.703 106.7 223.253 103 256 103c32.753 0 54.311 3.739 68.996 13.54 12.115 8.084 17.788 20.546 19.426 34.46h30.441c-.266-20.173-1.958-37.935-13.59-51.021C347.913 84.948 318.875 73 256 73zm-135 94v16h62v-16h-62zm208 0v16h62v-16h-62zM81.47 201c-13.866 0-28.232 6.837-38.97 17.412C31.762 228.988 25 243 25 256v192c0 14.5 3.485 23.754 9.37 29.633C40.253 483.51 49.53 487 64.063 487h384.387c14.253 0 23.382-3.463 29.219-9.342C483.507 471.78 487 462.5 487 448V256c0-13-6.777-27.05-17.363-37.637C459.05 207.777 445 201 432 201H81.47zM224 256h64v64h64v64h-64v64h-64v-64h-64v-64h64v-64z","veste":"M48.906 19.656v10.782c0 103.173 10.53 206.07 41.313 289.53 30.78 83.463 82.763 148.094 164.53 170.563l2.188.626 2.25-.5c89.686-19.12 142.322-84.028 171.187-168.344 28.865-84.315 35.406-188.656 35.406-291.875v-10.78l-10.655 1.53C323.26 39.954 191.452 40 59.595 21.188l-10.69-1.53zM67.75 41.03c63.242 8.536 126.495 12.792 189.75 12.782v184.532h174.78c-4.905 27.572-11.31 53.747-19.592 77.937-27.348 79.884-73.757 137.33-155.157 155.564-.008-.003-.02.003-.03 0v-233.5H86.53c-12.87-60.99-18.277-128.81-18.78-197.313z","aparelho":"M160 32c-16 0-32 16-32 32v384c0 16 16 32 32 32h192c16 0 32-16 32-32V64c0-16-16-32-32-32H160zm21.68 23h96v18h-96V55zM304 55h32v18h-32V55zM154 96h204v320H154V96zm70 342h63.984c16 0 16 16 16 16v6H208v-6s0-16 16-16z","ferramenta":"M215.97 27.813c-2.218.04-4.35.177-6.407.375l-.532.062c-2.774.266-5.796 1.01-9.124 1.844-4.418 1.11-8.096 2.607-11.125 4.406l77.782 59.313 7.375 5.656-5.593 7.405-13.72 18.156 67.595 51.626 14.217-18.812 9.47-12.53 6.5 14.342 19.656 43.47 60.593-80.095-47.187-7.124-15.533-2.312 9.47-12.563 14.28-18.843-67.593-51.624L310.78 50.78l-5.03 6.657-7.188-4.25c-28.635-16.917-58.02-25.157-80.343-25.374-.757-.008-1.512-.014-2.25 0zM453 127.124l-71.47 94.438 34.564 26.187c44.24-20.22 64.01-52.594 71.312-94.625l-34.406-26zm-193.688 25.03c-27.17 33.09-55.308 64.706-82.812 96.22l47.406 39.875c23.11-35.343 46.336-71.61 71.938-108.22l-36.53-27.874zM164.25 262.47c-11.355 13.115-22.564 26.254-33.5 39.5l48.375 52.717c11.707-16.6 23.107-33.515 34.438-50.687l-49.313-41.53zm-45.438 54.124c-7.884 9.808-15.59 19.71-23.093 29.72l33.468 73.842c13.586-16.22 26.434-32.893 38.843-49.937l-49.218-53.626zm-35.75 47.03c-12.108 16.978-23.57 34.335-34.124 52.282L98.53 454.47c5.882-6.166 11.622-12.4 17.22-18.72l-32.688-72.125zm-43.437 68.688c-5.185 9.492-10.105 19.145-14.75 29l37.375 28.313c7.976-7.11 15.672-14.348 23.125-21.72l-45.75-35.592z","paranormal":"M247.79 18.734C137.967 17.596 19.874 96.94 19.73 244.53l21.403-51.395c-9.485 72.28-7.75 147.236 38.79 202.502L38.2 377.355c39.24 69.774 126.333 90.976 200.855 92.51C124.11 429.9 67.87 342.277 63.912 246.492c-6.722-211.78 260.658-217.694 340.78-75.77-3.417-19.492-8.623-38.426-15.618-56.11 77.406 89.155 59.293 214.875-21.29 253.036-24.25 3.95-48.93 12.06-60.954 19-58.548 33.802-6.27 126.536 53.225 92.188 9.44-5.45 23.404-17.303 36.494-31.352 64.36-59.52 98.1-118.24 93.108-188.94-6.52 29.1-19.175 57.904-35.623 84.683 63.158-146.822 7.956-263.89-144.838-301.354 12.097 5.835 23.503 13.63 33.873 23.36-57.415-23.752-131.123-22.62-186.884 3.505 28.066-26.2 64.776-43.73 102.2-49.642-3.52-.205-7.054-.325-10.597-.362zm-19.74 160.202l-19.843 100.566c-2.958 3.81-5.64 6.852-9.033 9.94l-25.688-49.096-22.705 11.93 31.37 60.945c4.48 11.474 10.02 20.68 15.162 28.524 28.063 42.803 64.547 35.252 95.303 9.555l87.28-48.452-12.71-22.498-66.136 36.94c-1.517-3.154-3.266-6.552-5.056-9.51l67.818-64.96-17.54-18.695-66.47 63.762c-2.356-2.318-4.238-4.527-6.765-6.54l45.084-78.085-22.733-13.127-45.864 78.297c-3.79-1.31-7.72-2.2-11.595-2.745l15.656-81.896-25.533-4.854z"};
+  function icone(it) {
+    const n = it.nome, g = it.grupo;
+    const k = it.dano ? (/Arco|Besta|Balestra|Estilingue/.test(n) ? 'arco' : /Pistola|Revólver|Pregador/.test(n) ? 'pistola' : it.t === 'F' ? 'fuzil' : /Faca|Punhal|Machete|Espada|Florete|Katana|Montante|Baioneta|Shuriken|Lança|Gancho|Machad|Acha|Gadanho|Motosserra/.test(n) ? 'lamina' : 'contundente')
+      : g === 'Proteção' ? 'escudo' : g === 'Munição' ? 'municao' : g === 'Explosivo' ? 'explosivo' : g === 'Medicamento' || /Cicatrizante/.test(n) ? 'medico' : g === 'Paranormal' ? 'paranormal'
+      : /Vestimenta|Traje|Máscara|Mochila|Óculos|Braçadeira|Coldre|Bandoleira|Paraquedas/.test(n) ? 'veste' : /Celular|Notebook|Lanterna|Bloqueador|Alarme|escuta|Taser|Binóculos/.test(n) ? 'aparelho' : 'ferramenta';
+    return `<svg class="selo" viewBox="0 0 512 512" style="fill:${V.cor(cor(it))};padding:4px"><path d="${ICO[k]}"/></svg>`;
+  }
+  const linhas = () => [...area.querySelectorAll('.inv-item')].map(x => [x.querySelector('[data-save$="_nome"]'), x.querySelector('[data-save$="_cat"]')]).filter(x => x[0]);
+  const grava = (el, v) => { if (!el) return; el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); };
+
+  const d = document.createElement('dialog'); d.className = 'cat';
+  d.innerHTML = '<div class="grade"><div class="col filtros"></div><div class="col"><input placeholder="Buscar arma ou item..."><div class="lista"></div></div><div class="det"><div class="col"></div><button type="button" class="add"></button></div></div>';
+  document.body.appendChild(d);
+  setTimeout(() => d.querySelector('.filtros').insertAdjacentHTML('beforeend', '<small style="display:block;margin-top:14px;opacity:.6">Ícones: game-icons.net (delapouite, john-colburn, lorc, sbed, skoll), CC BY 3.0</small>'), 0);
+  const pega = s => d.querySelector(s), q = pega('input'), lista = pega('.lista'), det = pega('.det'), add = pega('.add'), F = {g:'', c:'', l:''};
+  let atual;
+  const fechar = document.createElement('button'); fechar.type = 'button'; fechar.textContent = '✕ Fechar'; fechar.onclick = () => d.close(); pega('.filtros').appendChild(fechar);
+  function grupo(titulo, k, ops) {
+    const h = document.createElement('h4'), box = document.createElement('div'); h.textContent = titulo; box.className = 'chips'; pega('.filtros').append(h, box);
+    ops.forEach(([v, rot]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = rot;
+      b.onclick = () => { F[k] = F[k] === v ? '' : v; [...box.children].forEach(x => x.classList.remove('on')); if (F[k] !== '') b.classList.add('on'); mostrar(); }; box.appendChild(b); });
+  }
+  grupo('TIPO', 'g', [...new Set(L.map(i => i.grupo))].map(v => [v, v]));
+  grupo('CATEGORIA', 'c', [0,1,2,3].map(n => [n, ROM[n]]));
+  grupo('LIVRO', 'l', [['LB','Livro Básico'],['SaH','Sobrevivendo ao Horror']]);
+  const limpa = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  function ver(it, b) {
+    atual = it; lista.querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
+    det.style.setProperty('--c', V.cor(cor(it)));
+    pega('.det .col').innerHTML = `${icone(it)}<h3>${it.nome}</h3><p>${it.nota}</p>${V.tags(etiquetas(it, calc(it, [])))}`;
+    add.textContent = '＋ Adicionar ao inventário';
+  }
+  function mostrar() {
+    lista.textContent = ''; atual = null; pega('.det .col').textContent = 'Nada encontrado.';
+    L.filter(i => limpa(i.nome).includes(limpa(q.value)) && (!F.g || i.grupo === F.g) && (F.c === '' || i.cat === F.c) && (!F.l || i.livro === F.l)).forEach((it, n) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.style.setProperty('--c', V.cor(cor(it)));
+      b.innerHTML = `${icone(it)}<span><b>${it.nome}</b><br>${V.tags([it.grupo, 'Cat. ' + ROM[it.cat], it.dano || 'Esp. ' + it.esp])}</span>`;
+      b.onclick = () => ver(it, b); lista.appendChild(b); if (!n) ver(it, b);
+    });
+  }
+  q.oninput = mostrar;
+  d.addEventListener('keydown', e => e.stopPropagation());
+  add.onclick = () => {
+    if (!atual) return;
+    const vaga = linhas().find(x => !x[0].value.trim());
+    if (!vaga) { window.invAddRow(); add.onclick(); return; }
+    grava(vaga[0], atual.nome); grava(vaga[1], ROM[atual.cat]); add.textContent = '✓ Adicionado';
+  };
+  const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'hab-add'; abrir.textContent = '🗡 Catálogo de armas e itens';
+  abrir.onclick = () => { if (document.body.classList.contains('readonly-mode')) return; mostrar(); d.showModal(); };
+  area.parentElement.before(abrir);
+  const box = document.createElement('div'); box.className = 'rit-cards'; area.parentElement.after(box);
+  function card(it, m, linha) {
+    const r = calc(it, m), c = document.createElement('div'), cr = V.cor(cor(it));
+    c.className = 'rit-card'; c.style.borderColor = cr; c.style.background = `linear-gradient(160deg,color-mix(in srgb,${cr} 28%,var(--rc-painel)),var(--rc-painel) 60%)`;
+    c.innerHTML = `<div class="topo">${icone(it)}<b>${it.nome}</b></div><div>${V.tags(etiquetas(it, r))}</div><p>${it.nota}</p><div class="acoes"></div><p></p>`;
+    const acoes = c.querySelector('.acoes'), saida = c.lastElementChild;
+    const botao = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = fn; acoes.appendChild(b); return b; };
+    (r.danos || []).forEach((dn, i) => { botao(i ? '🎲 Duas mãos' : '🎲 Dano', () => saida.textContent = rolar(dn, 1)); botao(i ? '💥 Crítico (2 mãos)' : '💥 Crítico', () => saida.textContent = rolar(dn, r.mult)); });
+    if (mods(it).length) {
+      const det = document.createElement('details'); det.innerHTML = `<summary>Modificações (${m.length})</summary>`; c.appendChild(det);
+      mods(it).forEach(nm => {
+        const lb = document.createElement('label'), ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = m.includes(nm);
+        ck.onchange = () => {
+          let novo = ck.checked ? [...m, nm] : m.filter(x => x !== nm);
+          if (ck.checked && nm === 'Reforçada') novo = novo.filter(x => x !== 'Discreta');
+          if (ck.checked && nm === 'Discreta' && it.nome === 'Proteção leve') novo = novo.filter(x => x !== 'Reforçada');
+          grava(linha[0], it.nome + (novo.length ? ` [${novo.join(', ')}]` : '')); grava(linha[1], ROM[it.cat + novo.length]);
+        };
+        lb.style.cssText = 'display:block'; lb.append(ck, ' ' + nm); det.appendChild(lb);
+      });
+    }
+    return c;
+  }
+  window.defEquip = () => {
+    const eq = linhas().map(l => { const m = l[0].value.match(/^(Proteção leve|Proteção pesada|Escudo)(?: \[(.*)\])?$/); return m && {n: m[1], m: m[2] || ''}; }).filter(Boolean);
+    const val = e => (e.n === 'Proteção pesada' ? 10 : e.n === 'Escudo' ? 2 : 5) + (e.m.includes('Reforçada') ? 2 : 0);
+    const armadura = eq.filter(e => e.n !== 'Escudo').sort((a, b) => val(b) - val(a))[0], escudo = eq.find(e => e.n === 'Escudo');
+    const usados = [armadura, escudo].filter(Boolean);
+    const rd = !armadura || armadura.n !== 'Proteção pesada' ? 0 : armadura.m.includes('Blindada') ? 5 : 2;
+    return {v: usados.reduce((t, e) => t + val(e), 0), partes: usados.map(e => `${val(e)} ${e.n}`), extra: rd ? ` · RD física ${rd}` : ''};
+  };
+  let defAntes = '';
+  setInterval(() => { const x = JSON.stringify(window.defEquip()); if (x !== defAntes) { defAntes = x; window.recalcAll?.(); } }, 500);
+  const mais = document.createElement('div'); mais.className = 'hab-add-wrap';
+  mais.innerHTML = '<button type="button" class="hab-add">＋ Adicionar linha</button>';
+  mais.firstChild.onclick = () => window.invAddRow();
+  box.before(mais);
+  let antes = '';
+  setInterval(() => {
+    const achados = linhas().map(linha => {
+      const m = linha[0].value.match(/^(.+?)(?: \[(.*)\])?$/); const it = m && L.find(i => i.nome === m[1]);
+      return it && {it, linha, m: m[2] ? m[2].split(', ') : []};
+    }).filter(Boolean);
+    const agora = JSON.stringify(achados.map(a => [a.it.nome, a.m, a.linha[0].dataset.save]));
+    if (agora === antes) return;
+    antes = agora;
+    const abertos = [...box.children].map(c => !!c.querySelector('details[open]'));
+    box.textContent = '';
+    achados.forEach((a, i) => { const c = card(a.it, a.m, a.linha); if (abertos[i]) c.querySelector('details')?.setAttribute('open', ''); box.appendChild(c); });
+  }, 500);
+})();
+</script>
+<script>
+// ── Poderes gerais (Sobrevivendo ao Horror; resumos próprios) ──
+(function(){
+  const area = document.getElementById('hab-area'); if (!area) return;
+  const P = `Acrobático|Agi 2|Treina Acrobacia (ou +2); terreno difícil não atrapalha.
+Ás do Volante|Agi 2|Treina Pilotagem (ou +2); pode evitar dano no veículo.
+Atlético|For 2|Treina Atletismo (ou +2); +3m de deslocamento.
+Atraente|Pre 2|+5 em Artes, Diplomacia, Enganação e Intimidação com quem possa se atrair.
+Dedos Ágeis|Agi 2|Treina Crime (ou +2); ações de crime mais rápidas.
+Detector de Mentiras|Pre 2|Treina Intuição (ou +2); -10 para mentirem a você.
+Especialista em Emergências|Int 2|Treina Medicina (ou +2); aplica cicatrizantes e remédios com movimento.
+Estigmado||Pode trocar dano mental de medo por perda de PV.
+Foco em Perícia|Treinado|+1 dado numa perícia (não Luta/Pontaria).
+Inventário Organizado|Int 2|Soma Intelecto aos espaços; itens de 0,5 ocupam 0,25.
+Informado|Int 2|Treina Atualidades (ou +2); usa para obter informações.
+Interrogador|For 2|Treina Intimidação (ou +2); coage com ação padrão.
+Mentiroso Nato|Pre 2|Treina Enganação (ou +2); mentira implausível penaliza menos.
+Observador|Int 2|Treina Investigação (ou +2); soma Intelecto em Intuição.
+Pai de Pet|Pre 2|Treina Adestramento (ou +2); animal aliado: +2 em duas perícias.
+Palavras de Devoção|Pre 2|Treina Religião (ou +2); 3 PE: oração dá RD mental 5.
+Parceiro|Diplomacia, NEX 30%|Ganha um aliado que acompanha você.
+Pensamento Tático|Int 2|Treina Tática (ou +2); movimento extra no terreno analisado.
+Personalidade Esotérica|Int 2|+3 PE; treina Ocultismo (ou +2).
+Persuasivo|Pre 2|Treina Diplomacia (ou +2); pedidos difíceis penalizam menos.
+Pesquisador Científico|Int 2|Treina Ciências (ou +2); identifica criaturas e animais.
+Proativo|Agi 2|Treina Iniciativa (ou +2); 19 ou 20 dá ação extra.
+Provisões de Emergência||Esconderijo com equipamentos, 1 vez por missão.
+Racionalidade Inflexível|Int 3|Intelecto no lugar de Presença em Vontade e PE.
+Rato de Computador|Int 2|Treina Tecnologia (ou +2); ações no computador mais rápidas.
+Resposta Rápida|Agi 2|Treina Reflexos (ou +2); 2 PE: rerrola Percepção com Reflexos.
+Talentoso|Pre 2|Treina Artes (ou +2); bônus maior ao impressionar.
+Teimosia Obstinada|Pre 2|Treina Vontade (ou +2); 2 PE: +5 contra condição mental.
+Tenacidade|Vig 2|Treina Fortitude (ou +2); pode encerrar morrendo.
+Sentidos Aguçados|Pre 2|Treina Percepção (ou +2); não fica desprevenido contra o que não vê.
+Sobrevivencialista|Int 2|Treina Sobrevivência (ou +2); +2 contra clima.
+Sorrateiro|Agi 2|Treina Furtividade (ou +2); move sem penalidade furtivo.
+Vitalidade Reforçada|Vig 2|+1 PV por 5% de NEX; +2 em Fortitude.
+Vontade Inabalável|Pre 2|+1 PE por 10% de NEX; +2 em Vontade.`.split('\n').map(l => l.split('|'));
+  const d = document.createElement('dialog'); d.className = 'cat';
+  d.innerHTML = '<div class="col" style="height:100%;max-width:640px;margin:auto"><button type="button">✕ Fechar</button><input placeholder="Buscar poder..."><div></div></div>';
+  document.body.appendChild(d);
+  const q = d.querySelector('input'), lista = q.nextElementSibling;
+  d.querySelector('button').onclick = () => d.close(); d.addEventListener('keydown', e => e.stopPropagation());
+  function mostrar() {
+    lista.textContent = '';
+    P.filter(p => p[0].toLowerCase().includes(q.value.toLowerCase())).forEach(p => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.style.setProperty('--c', 'var(--rc-destaque)');
+      b.innerHTML = `<span><b>${p[0]}</b><br>${p[2]}<br>${window.ritVisual.tags([p[1] ? 'Pré-requisito: ' + p[1] : 'Sem pré-requisito', '＋ adicionar'])}</span>`;
+      b.onclick = () => {
+        const linhas = () => [...area.querySelectorAll('.abilities-item')].filter(l => l.querySelector('textarea'));
+        let l = linhas().find(x => [...x.querySelectorAll('textarea')].every(t => !t.value.trim()));
+        if (!l) { window.habAddRow(); l = linhas().pop(); }
+        const v = [p[0], '—', 'SaH 34', p[2]];
+        l.querySelectorAll('textarea').forEach((t, i) => { t.value = v[i]; t.dispatchEvent(new Event('input', {bubbles: true})); });
+        b.querySelector('.tag:last-child').textContent = '✓ adicionado';
+      };
+      lista.appendChild(b);
+    });
+  }
+  q.oninput = mostrar;
+  const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'hab-add'; abrir.textContent = '⭐ Poderes gerais';
+  abrir.onclick = () => { if (document.body.classList.contains('readonly-mode')) return; mostrar(); d.showModal(); };
+  area.before(abrir);
+})();
+</script>
+<script>
+// ── Ícones dos botões (Lucide, licença ISC) ──
+(function(){
+  const I = {"📖":"<path d=\"M12 7v14\" /><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />","🗡":"<path d=\"M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z\" /><path d=\"M8 10h8\" /><path d=\"M8 18h8\" /><path d=\"M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6\" /><path d=\"M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2\" />","⭐":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\" />","＋":"<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />","✕":"<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />","🎲":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\" /><path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\" /><path d=\"M6 18h.01\" /><path d=\"M10 14h.01\" /><path d=\"M15 6h.01\" /><path d=\"M18 9h.01\" />","💥":"<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\" />","🗑":"<path d=\"M3 6h18\" /><path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\" /><path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\" /><line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\" /><line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\" />","✓":"<path d=\"M20 6 9 17l-5-5\" />","⇄":"<path d=\"m17 2 4 4-4 4\" /><path d=\"M3 11v-1a4 4 0 0 1 4-4h14\" /><path d=\"m7 22-4-4 4-4\" /><path d=\"M21 13v1a4 4 0 0 1-4 4H3\" />"};
+  function trocar(b) {
+    const t = b.firstChild;
+    if (!t || t.nodeType !== 3) return;
+    const texto = t.nodeValue.trimStart(), k = Object.keys(I).find(e => texto.startsWith(e));
+    if (!k) return;
+    t.nodeValue = texto.slice(k.length).replace(/^\uFE0F/, '').trimStart();
+    b.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-0.2em;margin-right:6px">${I[k]}</svg>`);
+  }
+  const tudo = () => document.querySelectorAll('button').forEach(trocar);
+  let marcado = false;
+  new MutationObserver(() => { if (marcado) return; marcado = true; requestAnimationFrame(() => { marcado = false; tudo(); }); }).observe(document.body, {childList: true, subtree: true});
+  tudo();
+})();
+</script>
+<script>
+// ── Catálogo de origens (Livro Básico, Sobrevivendo ao Horror e Arquivos Secretos; resumos próprios) ──
+(function(){
+  const O = [["academico","Acadêmico","LB","Ciências e Investigação","Saber é Poder","Em testes de Intelecto, gaste 2 PE para +5.","Pesquisador ou professor universitário cujos estudos tocaram em assuntos misteriosos e chamaram a atenção da Ordem."],["agente-de-saude","Agente de Saúde","LB","Intuição e Medicina","Técnica Medicinal","Ao curar alguém, soma seu Intelecto aos PV curados.","Profissional de saúde (enfermeiro, médico, socorrista...) que viu o paranormal no trabalho ou impressionou um agente em uma emergência."],["amnesico","Amnésico","LB","Duas à escolha do mestre","Vislumbres do Passado","1x por sessão, teste de Intelecto (DT 10) para reconhecer algo do passado; se passar, 1d4 PE temporários.","Perdeu quase toda a memória, talvez por trauma ou ritual. Pode ter sido vítima de cultistas, ou até cultista. A Ordem virou sua única família."],["artista","Artista","LB","Artes e Enganação","Magnum Opus","1x por missão, alguém o reconhece e você ganha +5 em Presença contra essa pessoa.","Ator, músico, escritor, influenciador... Sua arte pode ter nascido de um contato paranormal que o público confunde com criatividade."],["atleta","Atleta","LB","Acrobacia e Atletismo","110%","Em testes de Força ou Agilidade (menos Luta e Pontaria), gaste 2 PE para +5.","Competia em algum esporte. O desempenho pode ter ajuda paranormal que nem você conhecia, ou um evento estranho aconteceu em uma competição."],["chef","Chef","LB","Fortitude e Profissão (cozinheiro)","Ingrediente Secreto","No interlúdio, cozinha pratos especiais que dão benefícios ao grupo.","Cozinheiro amador ou profissional. Ninguém sabe como a comida o levou ao paranormal, mas os agentes adoram tê-lo na missão."],["criminoso","Criminoso","LB","Crime e Furtividade","O Crime Compensa","Leva um item da missão anterior para a próxima sem contar no limite.","Vivia fora da lei, de batedor de carteiras a membro de facção. Se meteu em assunto da Ordem e foi recrutado em vez de combatido."],["cultista-arrependido","Cultista Arrependido","LB","Ocultismo e Religião","Traços do Outro Lado","Começa com um poder paranormal, mas com metade da Sanidade da classe.","Já fez parte de um culto paranormal, iludido ou plenamente consciente. Algo abriu seus olhos e agora luta do lado certo, carregando marcas do passado e a desconfiança dos outros agentes."],["desgarrado","Desgarrado","LB","Fortitude e Sobrevivência","Calejado","+1 PV a cada 5% de NEX.","Vivia fora das normas da sociedade (eremita, morador de rua ou alguém que largou a rotina ao descobrir o paranormal). A vida sem conforto o deixou mais forte."],["engenheiro","Engenheiro","LB","Profissão e Tecnologia","Ferramentas Favoritas","Um item (não arma) conta como uma categoria abaixo.","Profissional técnico de engenharia ou áreas exatas, recrutado pela habilidade de lidar com sistemas e equipamentos."],["executivo","Executivo","LB","Diplomacia e Profissão","Processo Otimizado","Em testes estendidos ou revisão de documentos, 2 PE para +5.","Trabalhava em escritório de grande empresa e descobriu algo que não devia, como um ritual por trás do sucesso ou um culto disfarçado de corporação."],["investigador","Investigador","LB","Investigação e Percepção","Faro para Pistas","1x por cena, 1 PE para +5 ao procurar pistas.","Perito, policial federal ou detetive particular que cruzou com o paranormal em um caso ou foi recrutado por saber resolver mistérios."],["lutador","Lutador","LB","Luta e Reflexos","Mão Pesada","+2 no dano corpo a corpo.","Pratica arte marcial ou cresceu brigando na rua. Pode ter conhecido a Ordem em um torneio secreto ou por ser bom de briga."],["magnata","Magnata","LB","Diplomacia e Pilotagem","Patrocinador da Ordem","Limite de crédito sempre um nível acima.","Rico por herança ou sorte, às vezes dono de patrimônio ligado ao oculto. Agora usa o dinheiro a favor da Ordem."],["mercenario","Mercenário","LB","Iniciativa e Intimidação","Posição de Combate","No 1º turno da cena, 2 PE para uma ação de movimento extra.","Soldado de aluguel que se envolveu com o paranormal em algum serviço e acabou trabalhando para a Ordem."],["militar","Militar","LB","Pontaria e Tática","Para Bellum","+2 no dano com armas de fogo.","Serviu em força militar, treinado com armas de fogo e obediência. Mudou o inimigo, mas continua resolvendo problemas na bala."],["operario","Operário","LB","Fortitude e Profissão","Ferramenta de Trabalho","Domina uma arma de ofício e ganha +1 em ataque, dano e margem de ameaça com ela.","Trabalhador braçal ou de fábrica que viu algo sobrenatural no emprego e não conseguiu esquecer."],["policial","Policial","LB","Percepção e Pontaria","Patrulha","+2 na Defesa.","Fazia parte de uma força de segurança pública, civil ou militar, e sobreviveu a um caso paranormal durante uma patrulha."],["religioso","Religioso","LB","Religião e Vontade","Acalentar","+5 em Religião; ao acalmar alguém, ele recupera Sanidade (1d6 + sua Presença).","Devoto ou sacerdote que ajudava pessoas com problemas espirituais e foi chamado pela Ordem ao lidar com o paranormal."],["servidor-publico","Servidor Público","LB","Intuição e Vontade","Espírito Cívico","Ao ajudar em um teste, 1 PE aumenta o bônus concedido em +2.","Funcionário do governo que lidava com burocracia e descobriu um culto infiltrado no órgão. Agora sabe que a esperança está na Ordem."],["t-i","T.I.","LB","Investigação e Tecnologia","Motor de Busca","Com internet, 2 PE para trocar um teste por Tecnologia.","Programador ou engenheiro de software que chamou a atenção da Ordem pelo talento ou pela curiosidade exagerada com sistemas."],["teorico-da-conspiracao","Teórico da Conspiração","LB","Investigação e Ocultismo","Eu Já Sabia","RD mental igual ao seu Intelecto.","Acredita em tudo, de Terra plana a Illuminati, e de tanto investigar esbarrou no paranormal. Na Ordem, a mania vira utilidade."],["trabalhador-rural","Trabalhador Rural","LB","Adestramento e Sobrevivência","Desbravador","2 PE para +5 nessas perícias; terreno difícil não reduz deslocamento.","Fazendeiro, pescador ou biólogo que vive isolado e ouviu histórias de fantasmas, até descobrir que muitas eram verdade."],["trambiqueiro","Trambiqueiro","LB","Crime e Enganação","Impostor","1x por cena, 2 PE para usar Enganação no lugar de qualquer outra perícia.","Vivia de pequenos golpes até um deles dar errado. Na Ordem, ao menos usa a lábia para o bem."],["universitario","Universitário","LB","Atualidades e Investigação","Dedicação","+1 PE, e +1 a cada NEX ímpar (15%, 25%...); limite de PE por turno +1.","Estudante cuja rotina de provas e festas mudou ao achar algo (como um livro amaldiçoado) na biblioteca do campus."],["vitima","Vítima","LB","Reflexos e Vontade","Cicatrizes Psicológicas","+1 de Sanidade a cada 5% de NEX.","Em algum momento viu espíritos ou foi atacado por uma entidade. Traumatizado, decidiu evitar que outros passem pelo mesmo."],["amigo-dos-animais","Amigo dos Animais","SaH","Adestramento e Percepção","Companheiro Animal","Entende animais e tem um bicho de estimação aliado que cresce com o seu NEX.","Tem conexão forte com animais e prefere a companhia deles; aprende a ver o mundo com a percepção dos bichos."],["astronauta","Astronauta","SaH","Ciências e Fortitude","Acostumado ao Extremo","1 PE reduz 5 de dano de fogo, frio ou mental.","Explorador espacial acostumado à pressão de ser responsável pela vida de colegas, que descobriu que não estamos sozinhos."],["chef-do-outro-lado","Chef do Outro Lado","SaH","Ocultismo e Profissão (cozinheiro)","Fome do Outro Lado","Usa partes de criaturas como ingredientes paranormais.","Cozinheiro que descobriu um talento tabu: preparar e comer entidades do Outro Lado, com um preço terrível para a mente."],["colegial","Colegial","SaH","Atualidades e Tecnologia","Poder da Amizade","+2 em todas as perícias perto do melhor amigo; perdê-lo reduz seus PE.","Aluno de colégio, com a rotina de amizades e dramas, até o encontro com o paranormal. Sua força é o grupo de amigos."],["cosplayer","Cosplayer","SaH","Artes e Vontade","Não é Fantasia, é Cosplay!","Disfarces com Artes; +2 em testes ligados à fantasia que veste.","Apaixonado por cosplay, passou a vida criando fantasias. Enfrenta o paranormal com a arte e a resiliência dela."],["diplomata","Diplomata","SaH","Atualidades e Diplomacia","Conexões","+2 em Diplomacia; 2 PE para trocar teste por Diplomacia com ajuda de um NPC.","Atuava em área de habilidades sociais e políticas, e viu entidades com as quais não se pode negociar."],["experimento","Experimento","SaH","Atletismo e Fortitude","Mutação","RD 2 e +2 numa perícia física; -2 dados em Diplomacia.","Foi voluntário ou cobaia de um experimento físico, legítimo ou não, que mudou seu corpo para sempre e causa estranhamento."],["explorador","Explorador","SaH","Fortitude e Sobrevivência","Manual do Sobrevivente","2 PE para +5 contra perigos do ambiente; sono precário conta como normal.","Estudioso de história e geografia, acostumado a trilhas e expedições, até um encontro trágico com o paranormal."],["fanatico-por-criaturas","Fanático por Criaturas","SaH","Investigação e Ocultismo","Conhecimento Oculto","Identifica criaturas por rastros e indícios.","Obcecado pelo sobrenatural, vira caçador de monstros em documentários e pesquisas, até encontrar uma criatura de verdade."],["fotografo","Fotógrafo","SaH","Artes e Percepção","Através da Lente","2 PE para +5 ao investigar por câmera ou fotos.","Artista visual que usa câmeras para documentar o mundo e encontrou o paranormal através da lente."],["inventor-paranormal","Inventor Paranormal","SaH","Profissão (engenheiro) e Vontade","Invenção Paranormal","Possui um item que executa um ritual de 1º círculo.","Cientista louco por vocação: o Outro Lado inspira suas invenções e chamou a atenção da Ordem."],["jovem-mistico","Jovem Místico","SaH","Ocultismo e Religião","A Culpa é das Estrelas","Número da sorte (1d6) por cena: 1 PE para tentar ganhar +2 em perícias.","Tem forte conexão com espiritualidade ou com o universo, o que o deixou suscetível ao paranormal."],["legista-do-turno-da-noite","Legista do Turno da Noite","SaH","Ciências e Medicina","Luto Habitual","Metade do dano mental ao presenciar cenas de rotina de legista.","Trabalha em necrotério de madrugada, onde sons e sombras mostram que a morte nem sempre é o fim."],["mateiro","Mateiro","SaH","Percepção e Sobrevivência","Mapa Celeste","Nunca se perde; 2 PE para rolar Sobrevivência duas vezes.","Guia florestal, biólogo de campo ou entusiasta da vida selvagem, com forte ligação com a natureza."],["mergulhador","Mergulhador","SaH","Atletismo e Fortitude","Fôlego de Nadador","+5 PV, prende a respiração por 2x Vigor rodadas.","Aventureiro subaquático que se aventurou nas profundezas e viu algo que não devia olhar de volta."],["motorista","Motorista","SaH","Pilotagem e Reflexos","Mãos no Volante","Sem penalidade de ataque em veículo em movimento.","Caminhoneiro, motorista de aplicativo, piloto... cujas viagens cruzaram o caminho do Outro Lado."],["nerd-entusiasta","Nerd Entusiasta","SaH","Ciências e Tecnologia","O Inteligentão","A ação ler dá +2d6 em vez de +1d6.","Dedicado a games, RPG e ficção, pesquisa tudo e sabe lidar com temas variados, o que atraiu organizações paranormais."],["profetizado","Profetizado","SaH","Vontade e mais uma","Luta ou Fuga","+2 em Vontade; sinais da premonição geram reação.","Sabe que vai morrer e tem uma premonição, clara ou enigmática, de como será a própria morte."],["psicologo","Psicólogo","SaH","Intuição e Profissão (psicólogo)","Terapia","Usa Profissão como Diplomacia; 2 PE ajuda a resistir a dano mental.","Estudou a mente humana e descobriu que algumas aflições mentais têm origem paranormal."],["reporter-investigativo","Repórter Investigativo","SaH","Atualidades e Investigação","Encontrar a Verdade","Investigação no lugar de Diplomacia; 2 PE para +5 em Investigação.","Corre atrás de histórias, entrevista fontes e analisa dados; essa profissão o levou ao indecifrável."],["cacador-de-recompensas","Caçador de Recompensas","AS","Crime e Investigação","Quem Não Arrisca, Não Petisca","+2 contra condições mentais e de medo; +1d20 depois de falhar.","Sede de dinheiro fácil o levou a explorar lugares perigosos, onde mora a recompensa."],["cientista-ex-panacea","Cientista Ex-Panacea","AS","Atualidades e Ciências","Existe uma Explicação","2 PE para usar Ciências no lugar de Ocultismo.","Trabalhou anos nas Indústrias Panacea, até descobrir que serviam de fachada para prender e usar criaturas paranormais. Largou tudo e se voltou contra a empresa."],["cobaia-sobrevivente","Cobaia Sobrevivente","AS","Fortitude e Vontade","Forças para Enfrentar","2 PE para imunidade a medo até o fim da cena.","Foi pego jovem pela Panacea (ou similar) e sobreviveu a anos de experimentos. Hoje tenta salvar quem teve o mesmo destino."],["exorcizado","Exorcizado","AS","Fortitude e Ocultismo","O Que Restou","RD 10 contra um elemento, mas perde 3 SAN ao primeiro contato.","Já esteve sob influência de uma força sobrenatural opressora que dominou seu corpo para fazer façanhas incompreensíveis."],["ferido-por-ritual","Ferido por Ritual","AS","Ocultismo e uma do elemento","Mácula Ritualística","Conhece um ritual de 1º círculo gratuito 1x por cena, mas sofre -2 dados contra aquele elemento.","Tinha vida comum até sofrer os efeitos de um ritual (Sangue, Morte, Conhecimento ou Energia). Desde então, sua existência foi tocada pelo Outro Lado."],["funcionario-de-beira-de-estrada","Funcionário de Beira de Estrada","AS","Fortitude e Intuição","Turno Invertido","1x por missão, dormir sem dormir; +2 contra inconsciência.","Atendia viajantes cansados em madrugadas e ouviu lendas urbanas e relatos assustadores que despertaram a curiosidade."],["influencer-paranormal","Influencer Paranormal","AS","Enganação e Tecnologia","Registrar o Paranormal","Registra criaturas e rituais para bônus de identificação e conjuração.","Nunca acreditou em lendas urbanas e fazia conteúdo falso de fantasmas para a internet, até descobrir a verdade por trás da Membrana."],["seguranca-ex-panacea","Segurança Ex-Panacea","AS","Luta e Pontaria","Técnicas de Contenção","Em manobras, 2 PE para +5.","Trabalhava na segurança da Panacea, quase enlouqueceu ao ver cobaias humanas em experimentos, e abandonou a empresa para acabar com ela."],["sensitivo-rebelde","Sensitivo Rebelde","AS","Intuição e Vontade","Sussurros e Vultos","Pode perder 2 SAN para +5 em testes sociais.","Lutou contra a própria sensitividade paranormal, mas as visões nunca pararam: o sobrenatural sempre foi sua realidade."],["transtornado-arrependido","Transtornado Arrependido","AS","Luta e Ocultismo","Sofrimento de Sangue","RD 2 mental que cresce com rituais de Sangue; descanso sempre pior.","Caminhou entre os Transtornados, talvez como seguidor cego. Quebrou o ciclo, mas ainda sente a presença do Sangue sussurrando na carne."],["utologo","Utólogo","AS","Ciências e Ocultismo","Minha Teoria Absurda","No interlúdio, teoria que pode render 1d4+1 PE temporários.","Sempre soube que não estamos sozinhos no universo. Chamado de lunático, pesquisou sinais do céu e seres de outros planetas até perceber que o oculto não mede distâncias."]], V = window.ritVisual, sel = document.getElementById('origemSelect');
+  if (!sel || !V) return;
+  const EFEITO = { universitario: n => ({pe: 1 + Math.floor((n - 1) / 2)}), policial: () => ({def: 2}) };
+  const FIXAS = ['desgarrado', 'vitima', 'mergulhador'];
+  window.origemEfeito = (k, n) => EFEITO[k] ? EFEITO[k](n) : null;
+  const grupo = document.createElement('optgroup'); grupo.label = 'Catálogo de origens';
+  O.filter(o => !FIXAS.includes(o[0])).forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; grupo.appendChild(op); });
+  sel.insertBefore(grupo, sel.querySelector('optgroup:last-of-type'));
+  const info = document.createElement('div'); info.style.cssText = 'font:11px system-ui;color:var(--ash);margin:4px 0';
+  sel.closest('div').after(info);
+  function mostra() {
+    const o = O.find(x => x[0] === sel.value); info.textContent = o ? `Origem: ${o[1]} · ${o[3]} · ${o[4]}: ${o[5]}` : '';
+  }
+  sel.addEventListener('change', mostra); setInterval(mostra, 800);
+  const d = document.createElement('dialog'); d.className = 'cat';
+  d.innerHTML = '<div class="grade" style="grid-template-columns:1fr 1.2fr"><div class="col"><button type="button">✕ Fechar</button><input placeholder="Buscar origem..."><div class="chips lv"></div><div class="lista"></div></div><div class="det"><div class="col"></div><button type="button" class="add">＋ Escolher como origem</button></div></div>';
+  document.body.appendChild(d);
+  const q = d.querySelector('input'), lista = d.querySelector('.lista'), det = d.querySelector('.det'), add = d.querySelector('.add'); let F = '', at;
+  d.querySelector('button').onclick = () => d.close(); d.addEventListener('keydown', e => e.stopPropagation());
+  [['LB','Livro Básico'],['SaH','Sobrevivendo ao Horror'],['AS','Arquivos Secretos']].forEach(([v, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = t;
+    b.onclick = () => { F = F === v ? '' : v; d.querySelectorAll('.lv button').forEach(x => x.classList.remove('on')); if (F) b.classList.add('on'); lista_(); };
+    d.querySelector('.lv').appendChild(b);
+  });
+  const sem = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function ver(o, b) {
+    at = o; lista.querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); det.style.setProperty('--c', 'var(--rc-destaque)');
+    const ef = window.origemEfeito(o[0], 1), nota = FIXAS.includes(o[0]) || ef ? '<p><b>Entra no cálculo da ficha.</b></p>' : '';
+    det.querySelector('.col').innerHTML = `<h3>${o[1]}</h3><p><b>Quem é:</b> ${o[6]}</p><p><b>${o[4]}.</b> ${o[5]}</p>${nota}${V.tags([o[3], o[2]])}`;
+    add.textContent = '＋ Escolher como origem';
+  }
+  function lista_() {
+    lista.textContent = ''; at = null;
+    O.filter(o => sem(o[1]).includes(sem(q.value)) && (!F || o[2] === F)).forEach((o, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.style.setProperty('--c', 'var(--rc-destaque)');
+      b.innerHTML = `<span><b>${o[1]}</b><br>${V.tags([o[2], o[3]])}</span>`; b.onclick = () => ver(o, b); lista.appendChild(b); if (!i) ver(o, b);
+    });
+  }
+  q.oninput = lista_;
+  add.onclick = () => { if (!at) return; sel.value = at[0]; sel.dispatchEvent(new Event('change', {bubbles: true})); window.onOrigemChange?.(); window.recalcAll?.(); add.textContent = '✓ Escolhida'; };
+  const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'hab-add'; abrir.textContent = '📖 Origens';
+  abrir.onclick = () => { if (document.body.classList.contains('readonly-mode')) return; lista_(); d.showModal(); };
+  sel.after(abrir);
+})();
+</script>
+<script>
+// ── Poderes e trilhas (Livro Básico completo; outros livros só pelo nome; resumos próprios) ──
+(function(){
+  const P = [["a-favorita-aniquilador","A Favorita","Trilha","Combatente","Aniquilador",10,"LB","NEX 10%","Escolha uma arma favorita; a categoria dela cai em I."],["tecnica-secreta-aniquilador","Técnica Secreta","Trilha","Combatente","Aniquilador",40,"LB","NEX 40%","Arma favorita cai mais um nível; 2 PE para aplicar efeitos extras no ataque (Amplo, Destruidor)."],["tecnica-sublime-aniquilador","Técnica Sublime","Trilha","Combatente","Aniquilador",65,"LB","NEX 65%","Novos efeitos: Letal (+2 na margem) e Perfurante (ignora 5 de resistência)."],["maquina-de-matar-aniquilador","Máquina de Matar","Trilha","Combatente","Aniquilador",99,"LB","NEX 99%","Arma favorita cai III, +2 na margem e +1 dado de dano."],["inspirar-confianca-comandante-de-campo","Inspirar Confiança","Trilha","Combatente","Comandante de Campo",10,"LB","NEX 10%","Reação e 2 PE: um aliado rerrola um teste."],["estrategista-comandante-de-campo","Estrategista","Trilha","Combatente","Comandante de Campo",40,"LB","NEX 40%","Ação padrão e 1 PE por aliado: eles ganham ação de movimento no próximo turno."],["brecha-na-guarda-comandante-de-campo","Brecha na Guarda","Trilha","Combatente","Comandante de Campo",65,"LB","NEX 65%","2 PE: você ou um aliado faz ataque extra contra o inimigo ferido."],["oficial-comandante-comandante-de-campo","Oficial Comandante","Trilha","Combatente","Comandante de Campo",99,"LB","NEX 99%","5 PE: cada aliado ganha uma ação padrão extra."],["tecnica-letal-guerreiro","Técnica Letal","Trilha","Combatente","Guerreiro",10,"LB","NEX 10%","+2 na margem de ameaça em ataques corpo a corpo."],["revidar-guerreiro","Revidar","Trilha","Combatente","Guerreiro",40,"LB","NEX 40%","Ao bloquear, reação e 2 PE para contra-atacar."],["forca-opressora-guerreiro","Força Opressora","Trilha","Combatente","Guerreiro",65,"LB","NEX 65%","1 PE: derrubar ou empurrar como ação livre ao acertar."],["potencia-maxima-guerreiro","Potência Máxima","Trilha","Combatente","Guerreiro",99,"LB","NEX 99%","Ataque Especial corpo a corpo com bônus dobrados."],["iniciativa-aprimorada-operacoes-especiais","Iniciativa Aprimorada","Trilha","Combatente","Operações Especiais",10,"LB","NEX 10%","+5 em Iniciativa e ação de movimento extra na 1ª rodada."],["ataque-extra-operacoes-especiais","Ataque Extra","Trilha","Combatente","Operações Especiais",40,"LB","NEX 40%","2 PE: um ataque adicional por rodada."],["surto-de-adrenalina-operacoes-especiais","Surto de Adrenalina","Trilha","Combatente","Operações Especiais",65,"LB","NEX 65%","5 PE: ação padrão ou de movimento extra."],["sempre-alerta-operacoes-especiais","Sempre Alerta","Trilha","Combatente","Operações Especiais",99,"LB","NEX 99%","Ação padrão extra no início de cada combate."],["casca-grossa-tropa-de-choque","Casca Grossa","Trilha","Combatente","Tropa de Choque",10,"LB","NEX 10%","+1 PV a cada 5% de NEX; soma Vigor na RD ao bloquear."],["cai-dentro-tropa-de-choque","Cai Dentro","Trilha","Combatente","Tropa de Choque",40,"LB","NEX 40%","Reação e 1 PE: força o inimigo a atacar você (Vontade)."],["duro-de-matar-tropa-de-choque","Duro de Matar","Trilha","Combatente","Tropa de Choque",65,"LB","NEX 65%","Reação e 2 PE: reduz dano à metade (paranormal só em NEX 85%)."],["inquebravel-tropa-de-choque","Inquebrável","Trilha","Combatente","Tropa de Choque",99,"LB","NEX 99%","Machucado: +5 Defesa e RD 5; morrendo, ainda age."],["mira-de-elite-atirador-de-elite","Mira de Elite","Trilha","Especialista","Atirador de Elite",10,"LB","NEX 10%","Usa balas longas e soma Intelecto ao dano dessas armas."],["disparo-letal-atirador-de-elite","Disparo Letal","Trilha","Especialista","Atirador de Elite",40,"LB","NEX 40%","Ao mirar, 1 PE: +2 na margem do próximo ataque."],["disparo-impactante-atirador-de-elite","Disparo Impactante","Trilha","Especialista","Atirador de Elite",65,"LB","NEX 65%","2 PE: manobras à distância com arma de calibre grosso."],["atirar-para-matar-atirador-de-elite","Atirar para Matar","Trilha","Especialista","Atirador de Elite",99,"LB","NEX 99%","Crítico com arma de fogo causa dano máximo."],["ataque-furtivo-infiltrador","Ataque Furtivo","Trilha","Especialista","Infiltrador",10,"LB","NEX 10%","1x por rodada, dano extra contra alvo desprevenido ou flanqueado."],["gatuno-infiltrador","Gatuno","Trilha","Especialista","Infiltrador",40,"LB","NEX 40%","+5 em Atletismo e Crime; anda normal ao se esconder."],["assassinar-infiltrador","Assassinar","Trilha","Especialista","Infiltrador",65,"LB","NEX 65%","3 PE: analisa um alvo e potencializa o próximo Ataque Furtivo."],["sombra-fugaz-infiltrador","Sombra Fugaz","Trilha","Especialista","Infiltrador",99,"LB","NEX 99%","3 PE: ignora a penalidade de furtividade após atacar."],["paramedico-medico-de-campo","Paramédico","Trilha","Especialista","Médico de Campo",10,"LB","NEX 10%","2 PE: cura 2d10 PV de aliado adjacente (mais dados em NEX altos)."],["equipe-de-trauma-medico-de-campo","Equipe de Trauma","Trilha","Especialista","Médico de Campo",40,"LB","NEX 40%","2 PE: remove uma condição negativa de aliado adjacente."],["resgate-medico-de-campo","Resgate","Trilha","Especialista","Médico de Campo",65,"LB","NEX 65%","Chega a aliado caído com ação livre e ganha bônus ao socorrer."],["reanimacao-medico-de-campo","Reanimação","Trilha","Especialista","Médico de Campo",99,"LB","NEX 99%","10 PE: revive quem morreu na mesma cena."],["eloquencia-negociador","Eloquência","Trilha","Especialista","Negociador",10,"LB","NEX 10%","Ação completa e 1 PE por alvo: persuade com fala (teste contra Vontade)."],["discurso-motivador-negociador","Discurso Motivador","Trilha","Especialista","Negociador",40,"LB","NEX 40%","4 PE: aliados ganham bônus em testes até o fim da cena."],["eu-conheco-um-cara-negociador","Eu Conheço um Cara","Trilha","Especialista","Negociador",65,"LB","NEX 65%","1x por missão: favor da sua rede de contatos."],["truque-de-mestre-negociador","Truque de Mestre","Trilha","Especialista","Negociador",99,"LB","NEX 99%","5 PE: copia uma habilidade que viu um aliado usar."],["inventario-otimizado-tecnico","Inventário Otimizado","Trilha","Especialista","Técnico",10,"LB","NEX 10%","Soma Intelecto à Força na capacidade de carga."],["remendao-tecnico","Remendão","Trilha","Especialista","Técnico",40,"LB","NEX 40%","Conserta equipamento; equipamentos gerais cabem uma categoria abaixo."],["improvisar-tecnico","Improvisar","Trilha","Especialista","Técnico",65,"LB","NEX 65%","Cria equipamentos geral com materiais ao redor (PE por categoria)."],["preparado-para-tudo-tecnico","Preparado para Tudo","Trilha","Especialista","Técnico",99,"LB","NEX 99%","3 PE por categoria: sempre tem o item de que precisa."],["ampliar-ritual-conduite","Ampliar Ritual","Trilha","Ocultista","Conduíte",10,"LB","NEX 10%","+2 PE: aumenta alcance ou dobra a área do ritual."],["acelerar-ritual-conduite","Acelerar Ritual","Trilha","Ocultista","Conduíte",40,"LB","NEX 40%","+4 PE: conjura como ação livre, 1x por rodada."],["anular-ritual-conduite","Anular Ritual","Trilha","Ocultista","Conduíte",65,"LB","NEX 65%","Gasta PE igual ao custo e vence um teste oposto para anular ritual contra você."],["canalizar-o-medo-conduite","Canalizar o Medo","Trilha","Ocultista","Conduíte",99,"LB","NEX 99%","Aprende o ritual Canalizar o Medo."],["poder-do-flagelo-flagelador","Poder do Flagelo","Trilha","Ocultista","Flagelador",10,"LB","NEX 10%","Paga PE dos rituais com PV (2 PV por PE)."],["abracar-a-dor-flagelador","Abraçar a Dor","Trilha","Ocultista","Flagelador",40,"LB","NEX 40%","Reação e 2 PE: reduz dano não paranormal à metade."],["absorver-agonia-flagelador","Absorver Agonia","Trilha","Ocultista","Flagelador",65,"LB","NEX 65%","Ao derrubar inimigos com ritual, ganha PE temporários igual ao círculo."],["medo-tangivel-flagelador","Medo Tangível","Trilha","Ocultista","Flagelador",99,"LB","NEX 99%","Aprende o ritual Medo Tangível."],["saber-ampliado-graduado","Saber Ampliado","Trilha","Ocultista","Graduado",10,"LB","NEX 10%","Aprende um ritual extra a cada novo círculo (fora do limite)."],["grimorio-ritualistico-graduado","Grimório Ritualístico","Trilha","Ocultista","Graduado",40,"LB","NEX 40%","Aprende rituais de 1º e 2º círculo igual ao seu Intelecto."],["rituais-eficientes-graduado","Rituais Eficientes","Trilha","Ocultista","Graduado",65,"LB","NEX 65%","+5 na DT de todos os seus rituais."],["conhecendo-o-medo-graduado","Conhecendo o Medo","Trilha","Ocultista","Graduado",99,"LB","NEX 99%","Aprende o ritual Conhecendo o Medo."],["mente-sa-intuitivo","Mente Sã","Trilha","Ocultista","Intuitivo",10,"LB","NEX 10%","Resistência paranormal +5."],["presenca-poderosa-intuitivo","Presença Poderosa","Trilha","Ocultista","Intuitivo",40,"LB","NEX 40%","Soma Presença ao limite de PE por turno (só para rituais)."],["inabalavel-intuitivo","Inabalável","Trilha","Ocultista","Intuitivo",65,"LB","NEX 65%","RD mental e paranormal 10; passar em Vontade evita todo o dano."],["presenca-do-medo-intuitivo","Presença do Medo","Trilha","Ocultista","Intuitivo",99,"LB","NEX 99%","Aprende o ritual Presença do Medo."],["lamina-maldita-lamina-paranormal","Lâmina Maldita","Trilha","Ocultista","Lâmina Paranormal",10,"LB","NEX 10%","Aprende Amaldiçoar Arma (ou custo -1) e pode atacar com Ocultismo."],["gladiador-paranormal-lamina-paranormal","Gladiador Paranormal","Trilha","Ocultista","Lâmina Paranormal",40,"LB","NEX 40%","Ao acertar corpo a corpo, ganha 2 PE temporários."],["conjuracao-marcial-lamina-paranormal","Conjuração Marcial","Trilha","Ocultista","Lâmina Paranormal",65,"LB","NEX 65%","2 PE: ataque corpo a corpo grátis ao conjurar."],["lamina-do-medo-lamina-paranormal","Lâmina do Medo","Trilha","Ocultista","Lâmina Paranormal",99,"LB","NEX 99%","Aprende o ritual Lâmina do Medo."],["armamento-pesado","Armamento Pesado","Poder","Combatente","",0,"LB","For 2","Proficiência com armas pesadas."],["ataque-de-oportunidade","Ataque de Oportunidade","Poder","Combatente","",0,"LB","","Reação e 1 PE: ataque contra quem sai de perto de você."],["combate-defensivo","Combate Defensivo","Poder","Combatente","",0,"LB","Int 2","Ao agredir, -1 dado no ataque e +5 na Defesa."],["golpe-demolidor","Golpe Demolidor","Poder","Combatente","",0,"LB","For 2, Luta","1 PE: dois dados de dano extra ao quebrar ou atacar objetos."],["golpe-pesado","Golpe Pesado","Poder","Combatente","",0,"LB","","+1 dado de dano nas armas corpo a corpo."],["incansavel","Incansável","Poder","Combatente","",0,"LB","","2 PE: ação de investigação extra usando Força ou Agilidade."],["presteza-atletica","Presteza Atlética","Poder","Combatente","",0,"LB","","1 PE: usa Força ou Agilidade ao facilitar investigação."],["protecao-pesada","Proteção Pesada","Poder","Combatente","",0,"LB","NEX 30%","Proficiência com proteções pesadas."],["reflexos-defensivos","Reflexos Defensivos","Poder","Combatente","",0,"LB","Agi 2","+2 em Defesa e em testes de resistência."],["sentido-tatico","Sentido Tático","Poder","Combatente","",0,"LB","","2 PE: bônus de Defesa e resistência igual ao Intelecto na cena."],["tanque-de-guerra","Tanque de Guerra","Poder","Combatente","",0,"LB","Proteção Pesada","Proteção pesada dá +2 de Defesa e +2 de RD."],["artista-marcial","Artista Marcial","Poder","Geral","",0,"LB","","Desarmado causa 1d6 (cresce com o NEX), letal e ágil."],["combater-com-duas-armas","Combater com Duas Armas","Poder","Geral","",0,"LB","Agi 3, Luta ou Pontaria","Dois ataques com duas armas, com penalidade."],["saque-rapido","Saque Rápido","Poder","Geral","",0,"LB","Iniciativa","Saca e guarda itens como ação livre."],["tiro-certeiro","Tiro Certeiro","Poder","Geral","",0,"LB","","Armas de disparo somam Agilidade no dano."],["balistica-avancada","Balística Avançada","Poder","Especialista","",0,"LB","","Proficiência em armas táticas de fogo e +2 de dano com elas."],["conhecimento-aplicado","Conhecimento Aplicado","Poder","Especialista","",0,"LB","Int 2","2 PE: troca o atributo-base de uma perícia por Intelecto."],["hacker","Hacker","Poder","Especialista","",0,"LB","Tecnologia","+5 em Tecnologia para invadir; hackeia em ação completa."],["maos-rapidas","Mãos Rápidas","Poder","Especialista","",0,"LB","Agi 3, Crime","1 PE: teste de Crime como ação livre."],["mochila-de-utilidades","Mochila de Utilidades","Poder","Especialista","",0,"LB","","Um item cai uma categoria e ocupa 1 espaço a menos."],["movimento-tatico","Movimento Tático","Poder","Especialista","",0,"LB","Atletismo","1 PE: ignora terreno difícil e escalada por um turno."],["na-trilha-certa","Na Trilha Certa","Poder","Especialista","",0,"LB","","Sucesso ao procurar pistas: 1 PE para bônus acumulativo."],["pensamento-agil","Pensamento Ágil","Poder","Especialista","",0,"LB","","2 PE: ação de procurar pistas extra."],["perito-em-explosivos","Perito em Explosivos","Poder","Especialista","",0,"LB","","Soma Intelecto na DT e exclui aliados da explosão."],["primeira-impressao","Primeira Impressão","Poder","Especialista","",0,"LB","","Bônus no primeiro teste social da cena."],["criar-selo","Criar Selo","Poder","Ocultista","",0,"LB","","Fabrica selos paranormais de rituais que conhece."],["envolto-em-misterio","Envolto em Mistério","Poder","Ocultista","",0,"LB","","Aparência assombrosa para manipular pessoas supersticiosas."],["especialista-em-elemento","Especialista em Elemento","Poder","Ocultista","",0,"LB","","+2 na DT dos seus rituais de um elemento."],["ferramentas-paranormais","Ferramentas Paranormais","Poder","Ocultista","",0,"LB","","Itens paranormais caem I e ativam sem PE."],["guiado-pelo-paranormal","Guiado pelo Paranormal","Poder","Ocultista","",0,"LB","","2 PE: ação de investigação extra."],["identificacao-paranormal","Identificação Paranormal","Poder","Ocultista","",0,"LB","","+10 em Ocultismo para identificar criaturas, objetos e rituais."],["improvisar-componentes","Improvisar Componentes","Poder","Ocultista","",0,"LB","","Encontra componentes ritualísticos com Investigação."],["intuicao-paranormal","Intuição Paranormal","Poder","Ocultista","",0,"LB","","Soma Intelecto ou Presença ao facilitar investigação."],["mestre-em-elemento","Mestre em Elemento","Poder","Ocultista","",0,"LB","Especialista em Elemento, NEX 45%","-1 PE nos rituais do elemento."],["ritual-potente","Ritual Potente","Poder","Ocultista","",0,"LB","Int 2","Soma Intelecto no dano ou cura dos rituais."],["ritual-predileto","Ritual Predileto","Poder","Ocultista","",0,"LB","","-1 PE em um ritual que você conhece."],["tatuagem-ritualistica","Tatuagem Ritualística","Poder","Ocultista","",0,"LB","","-1 PE em rituais pessoais que têm você como alvo."],["transcender","Transcender","Poder","Combatente/Especialista/Ocultista","",0,"LB","","Escolhe um poder paranormal sem ganhar Sanidade nesse aumento."],["combatente-esforcado","Combatente Esforçado","Poder","Geral","",0,"AS","For 3 ou Vig 3","+1 PE a cada NEX (Arquivos Secretos)."],["especialista-em-protecao-leve","Especialista em Proteção Leve","Poder","Geral","",0,"AS","","+2 em Defesa e Reflexos com proteção leve (Arquivos Secretos)."],["carteirada-agente-secreto","Carteirada","Trilha","Combatente","Agente Secreto",10,"SaH","NEX 10%",""],["o-sorriso-agente-secreto","O Sorriso","Trilha","Combatente","Agente Secreto",40,"SaH","NEX 40%",""],["metodo-investigativo-agente-secreto","Método Investigativo","Trilha","Combatente","Agente Secreto",65,"SaH","NEX 65%",""],["multifacetado-agente-secreto","Multifacetado","Trilha","Combatente","Agente Secreto",99,"SaH","NEX 99%",""],["rastrear-o-paranormal-cacador","Rastrear o Paranormal","Trilha","Combatente","Caçador",10,"SaH","NEX 10%",""],["estudar-fraquezas-cacador","Estudar Fraquezas","Trilha","Combatente","Caçador",40,"SaH","NEX 40%",""],["atacar-das-sombras-cacador","Atacar das Sombras","Trilha","Combatente","Caçador",65,"SaH","NEX 65%",""],["estudar-a-presa-cacador","Estudar a Presa","Trilha","Combatente","Caçador",99,"SaH","NEX 99%",""],["ser-amaldicoado-monstruoso","Ser Amaldiçoado","Trilha","Combatente","Monstruoso",10,"SaH","NEX 10%",""],["ser-macabro-monstruoso","Ser Macabro","Trilha","Combatente","Monstruoso",40,"SaH","NEX 40%",""],["ser-assustador-monstruoso","Ser Assustador","Trilha","Combatente","Monstruoso",65,"SaH","NEX 65%",""],["ser-aterrorizante-monstruoso","Ser Aterrorizante","Trilha","Combatente","Monstruoso",99,"SaH","NEX 99%",""],["conhecimento-pratico-bibliotecario","Conhecimento Prático","Trilha","Especialista","Bibliotecário",10,"SaH","NEX 10%",""],["leitor-contumaz-bibliotecario","Leitor Contumaz","Trilha","Especialista","Bibliotecário",40,"SaH","NEX 40%",""],["rato-de-biblioteca-bibliotecario","Rato de Biblioteca","Trilha","Especialista","Bibliotecário",65,"SaH","NEX 65%",""],["a-forca-do-saber-bibliotecario","A Força do Saber","Trilha","Especialista","Bibliotecário",99,"SaH","NEX 99%",""],["solucoes-improvisadas-perseverante","Soluções Improvisadas","Trilha","Sobrevivente","Perseverante",10,"SaH","NEX 10%",""],["fuga-obstinada-perseverante","Fuga Obstinada","Trilha","Sobrevivente","Perseverante",40,"SaH","NEX 40%",""],["determinacao-inquestionavel-perseverante","Determinação Inquestionável","Trilha","Sobrevivente","Perseverante",65,"SaH","NEX 65%",""],["so-mais-um-passo-perseverante","Só Mais um Passo","Trilha","Sobrevivente","Perseverante",99,"SaH","NEX 99%",""],["mascate-muambeiro","Mascate","Trilha","Especialista","Muambeiro",10,"SaH","NEX 10%",""],["fabricacao-propria-muambeiro","Fabricação Própria","Trilha","Especialista","Muambeiro",40,"SaH","NEX 40%",""],["laboratorio-de-campo-muambeiro","Laboratório de Campo","Trilha","Especialista","Muambeiro",65,"SaH","NEX 65%",""],["achado-conveniente-muambeiro","Achado Conveniente","Trilha","Especialista","Muambeiro",99,"SaH","NEX 99%",""],["revelacao-do-mal-exorcista","Revelação do Mal","Trilha","Ocultista","Exorcista",10,"SaH","NEX 10%",""],["poder-da-fe-exorcista","Poder da Fé","Trilha","Ocultista","Exorcista",40,"SaH","NEX 40%",""],["pararreligiosidade-exorcista","Pararreligiosidade","Trilha","Ocultista","Exorcista",65,"SaH","NEX 65%",""],["chagas-da-resistencia-exorcista","Chagas da Resistência","Trilha","Ocultista","Exorcista",99,"SaH","NEX 99%",""],["poder-nao-desejado-possuido","Poder Não Desejado","Trilha","Ocultista","Possuído",10,"SaH","NEX 10%",""],["as-sombras-dentro-de-mim-possuido","As Sombras Dentro de Mim","Trilha","Ocultista","Possuído",40,"SaH","NEX 40%",""],["ele-me-ensina-possuido","Ele Me Ensina","Trilha","Ocultista","Possuído",65,"SaH","NEX 65%",""],["tornamo-nos-um-possuido","Tornamo-nos Um","Trilha","Ocultista","Possuído",99,"SaH","NEX 99%",""],["terapia-parapsicologo","Terapia","Trilha","Ocultista","Parapsicólogo",10,"SaH","NEX 10%",""],["palavras-chave-parapsicologo","Palavras-chave","Trilha","Ocultista","Parapsicólogo",40,"SaH","NEX 40%",""],["reprogramacao-mental-parapsicologo","Reprogramação Mental","Trilha","Ocultista","Parapsicólogo",65,"SaH","NEX 65%",""],["a-sanidade-esta-la-fora-parapsicologo","A Sanidade Está Lá Fora","Trilha","Ocultista","Parapsicólogo",99,"SaH","NEX 99%",""],["metodo-intuitivo-criptologista-do-oculto","Método Intuitivo","Trilha","Ocultista","Criptologista do Oculto",10,"AS","NEX 10%",""],["caligrafia-eficiente-criptologista-do-oculto","Caligrafia Eficiente","Trilha","Ocultista","Criptologista do Oculto",40,"AS","NEX 40%",""],["decifrar-a-distancia-criptologista-do-oculto","Decifrar à Distância","Trilha","Ocultista","Criptologista do Oculto",65,"AS","NEX 65%",""],["selo-supremo-criptologista-do-oculto","Selo Supremo","Trilha","Ocultista","Criptologista do Oculto",99,"AS","NEX 99%",""],["ensaio-combatente-performatico","Ensaio","Trilha","Combatente","Combatente Performático",10,"AS","NEX 10%",""],["frase-de-efeito-combatente-performatico","Frase de Efeito","Trilha","Combatente","Combatente Performático",40,"AS","NEX 40%",""],["mosh-pit-combatente-performatico","Mosh Pit","Trilha","Combatente","Combatente Performático",65,"AS","NEX 65%",""],["ritmo-contagiante-combatente-performatico","Ritmo Contagiante","Trilha","Combatente","Combatente Performático",99,"AS","NEX 99%",""],["identificacao-macabra-maledictologo","Identificação Macabra","Trilha","Ocultista","Maledictólogo",10,"AS","NEX 10%",""],["compreensao-de-maldicoes-maledictologo","Compreensão de Maldições","Trilha","Ocultista","Maledictólogo",40,"AS","NEX 40%",""],["reproduzir-maldicao-maledictologo","Reproduzir Maldição","Trilha","Ocultista","Maledictólogo",65,"AS","NEX 65%",""],["maldicao-suprema-maledictologo","Maldição Suprema","Trilha","Ocultista","Maledictólogo",99,"AS","NEX 99%",""],["meus-bebes-granadeiro-blaster","Meus Bebês","Trilha","Especialista","Granadeiro Blaster",10,"AS","NEX 10%",""],["o-calor-do-momento-granadeiro-blaster","O Calor do Momento","Trilha","Especialista","Granadeiro Blaster",40,"AS","NEX 40%",""],["fogo-amigo-granadeiro-blaster","Fogo Amigo","Trilha","Especialista","Granadeiro Blaster",65,"AS","NEX 65%",""],["memoria-muscular-granadeiro-blaster","Memória Muscular","Trilha","Especialista","Granadeiro Blaster",99,"AS","NEX 99%",""],["ser-experimentado-monstruoso-experimentos","Ser Experimentado","Trilha","Especialista","Monstruoso (Experimentos)",10,"AS","NEX 10%",""],["ser-testado-monstruoso-experimentos","Ser Testado","Trilha","Especialista","Monstruoso (Experimentos)",40,"AS","NEX 40%",""],["ser-expurgado-monstruoso-experimentos","Ser Expurgado","Trilha","Especialista","Monstruoso (Experimentos)",65,"AS","NEX 65%",""],["ser-apavorante-monstruoso-experimentos","Ser Apavorante","Trilha","Especialista","Monstruoso (Experimentos)",99,"AS","NEX 99%",""],["ser-escarificado-monstruoso-escarificacao","Ser Escarificado","Trilha","Ocultista","Monstruoso (Escarificação)",10,"AS","NEX 10%",""],["ser-perfurado-monstruoso-escarificacao","Ser Perfurado","Trilha","Ocultista","Monstruoso (Escarificação)",40,"AS","NEX 40%",""],["ser-rasgado-monstruoso-escarificacao","Ser Rasgado","Trilha","Ocultista","Monstruoso (Escarificação)",65,"AS","NEX 65%",""],["ser-mutilado-monstruoso-escarificacao","Ser Mutilado","Trilha","Ocultista","Monstruoso (Escarificação)",99,"AS","NEX 99%",""]], V = window.ritVisual, area = document.getElementById('hab-area');
+  if (!area || !V) return;
+  const base = n => n.replace(/ \(.*$/, '');
+  // efeitos que entram no cálculo: pv/pe por NEX, fixos e Defesa
+  const EF = { 'Casca Grossa': n => ({pv: n}), 'Vitalidade Reforçada': n => ({pv: n}), 'Vontade Inabalável': n => ({pe: Math.floor(n / 2)}),
+    'Personalidade Esotérica': () => ({pe: 3}), 'Combatente Esforçado': n => ({pe: n}), 'Reflexos Defensivos': () => ({def: 2}) };
+  window.poderesEfeito = n => {
+    const r = {pv: 0, pe: 0, def: 0, partes: []};
+    const eq = window.defEquip ? window.defEquip().partes.join(' ') : '';
+    [...area.querySelectorAll('.abilities-item')].forEach(l => {
+      const t = l.querySelector('textarea'); if (!t) return; const nm = base(t.value.trim());
+      let e = EF[nm] ? EF[nm](n) : null;
+      if (nm === 'Especialista em Proteção Leve' && eq.includes('Proteção leve')) e = {def: 2};
+      if (nm === 'Tanque de Guerra' && eq.includes('Proteção pesada')) e = {def: 2};
+      if (!e) return;
+      r.pv += e.pv || 0; r.pe += e.pe || 0; r.def += e.def || 0;
+      r.partes.push(nm + ' (' + [e.pv && '+' + e.pv + ' PV', e.pe && '+' + e.pe + ' PE', e.def && '+' + e.def + ' Defesa'].filter(Boolean).join(', ') + ')');
+    });
+    return r;
+  };
+  const aviso = document.createElement('div'); aviso.style.cssText = 'font:11px system-ui;color:var(--ash);margin:2px 0';
+  const sel = document.getElementById('origemSelect'); if (sel) sel.closest('div').after(aviso);
+  let antes = '';
+  setInterval(() => {
+    const n = parseInt(document.getElementById('nexSelect')?.value) || 1, r = window.poderesEfeito(n), x = JSON.stringify(r);
+    if (x === antes) return; antes = x;
+    aviso.textContent = r.partes.length ? 'Bônus automáticos de poderes: ' + r.partes.join(' · ') + '. Se já digitou esses valores no bônus manual, apague-os.' : '';
+    window.recalcAll?.();
+  }, 700);
+  const d = document.createElement('dialog'); d.className = 'cat';
+  d.innerHTML = '<div class="grade"><div class="col filtros"></div><div class="col"><input placeholder="Buscar poder ou habilidade de trilha..."><div class="lista"></div></div><div class="det"><div class="col"></div><button type="button" class="add"></button></div></div>';
+  document.body.appendChild(d);
+  const q = d.querySelector('input'), lista = d.querySelector('.lista'), det = d.querySelector('.det'), add = d.querySelector('.add'), F = {tipo: '', classe: '', livro: '', trilha: ''}; let at;
+  const fechar = document.createElement('button'); fechar.type = 'button'; fechar.textContent = '✕ Fechar'; fechar.onclick = () => d.close(); d.querySelector('.filtros').appendChild(fechar);
+  d.addEventListener('keydown', e => e.stopPropagation());
+  function grupo(t, k, ops) {
+    const h = document.createElement('h4'), b = document.createElement('div'); h.textContent = t; b.className = 'chips'; d.querySelector('.filtros').append(h, b);
+    ops.forEach(o => { const x = document.createElement('button'); x.type = 'button'; x.textContent = o; x.onclick = () => { F[k] = F[k] === o ? '' : o; [...b.children].forEach(c => c.classList.remove('on')); if (F[k]) x.classList.add('on'); mostrar(); }; b.appendChild(x); });
+  }
+  grupo('TIPO', 'tipo', ['Poder', 'Trilha']); grupo('CLASSE', 'classe', ['Combatente', 'Especialista', 'Ocultista', 'Sobrevivente', 'Geral']); grupo('LIVRO', 'livro', ['LB', 'SaH', 'AS']);
+  const sem = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), cor = p => ({Combatente: 'var(--el-Sangue)', Especialista: 'var(--el-Conhecimento)', Ocultista: 'var(--el-Energia)'}[p[3].split('/')[0]] || 'var(--rc-destaque)');
+  function ver(p, b) {
+    at = p; lista.querySelectorAll('.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); det.style.setProperty('--c', cor(p));
+    const auto = EF[p[1]] || p[1] === 'Especialista em Proteção Leve' || p[1] === 'Tanque de Guerra';
+    det.querySelector('.col').innerHTML = `<h3>${p[1]}</h3><p>${p[8] || 'Resumo ainda não cadastrado: veja o texto no livro.'}</p>${auto ? '<p><b>Entra no cálculo da ficha.</b></p>' : ''}${V.tags([p[2], p[3], p[4], p[5] ? 'NEX ' + p[5] + '%' : '', p[6], p[7] && 'Pré: ' + p[7]].filter(Boolean))}`;
+    add.textContent = '＋ Adicionar à ficha';
+  }
+  function mostrar() {
+    lista.textContent = ''; at = null;
+    P.filter(p => sem(p[1] + ' ' + p[4]).includes(sem(q.value)) && (!F.tipo || p[2] === F.tipo) && (!F.classe || p[3].includes(F.classe)) && (!F.livro || p[6] === F.livro)).forEach((p, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.style.setProperty('--c', cor(p));
+      b.innerHTML = `<span><b>${p[1]}</b><br>${V.tags([p[2], p[3], p[4], p[5] ? p[5] + '%' : '', p[6]].filter(Boolean))}</span>`; b.onclick = () => ver(p, b); lista.appendChild(b); if (!i) ver(p, b);
+    });
+  }
+  q.oninput = mostrar;
+  add.onclick = () => {
+    if (!at) return;
+    const ls = () => [...area.querySelectorAll('.abilities-item')].filter(l => l.querySelector('textarea'));
+    let l = ls().find(x => [...x.querySelectorAll('textarea')].every(t => !t.value.trim())); if (!l) { window.habAddRow(); l = ls().pop(); }
+    const nome = at[2] === 'Trilha' ? `${at[1]} (${at[4]} ${at[5]}%)` : at[1], v = [nome, '—', at[6] + ' ' + at[3], at[8] || 'Veja o texto no livro.'];
+    l.querySelectorAll('textarea').forEach((t, i) => { t.value = v[i]; t.dispatchEvent(new Event('input', {bubbles: true})); }); add.textContent = '✓ Adicionado';
+  };
+  const abrir = document.createElement('button'); abrir.type = 'button'; abrir.className = 'hab-add'; abrir.textContent = '🗡 Poderes e trilhas';
+  abrir.onclick = () => { if (document.body.classList.contains('readonly-mode')) return; mostrar(); d.showModal(); };
+  area.before(abrir);
+})();
+</script>
 </body>
 </html>
